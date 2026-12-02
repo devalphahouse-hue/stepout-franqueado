@@ -1,4 +1,5 @@
 import '/auth/supabase_auth/auth_util.dart';
+import '/auth/franchise_permissions.dart';
 import '/backend/supabase/supabase.dart';
 import '/componentes/sidebar/sidebar_widget.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
@@ -181,9 +182,7 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<List<FranquiasRow>>(
-      future: FranquiasTable().querySingleRow(
-        queryFn: (q) => q.eqOrNull('id', FFAppState().idfranquia),
-      ),
+      future: loadOperationalFranchise(FFAppState().idfranquia),
       builder: (context, snapshotFranq) {
         final franquia = snapshotFranq.data?.firstOrNull;
         final razao = (franquia?.razaoSocial ?? '').trim().isEmpty
@@ -377,8 +376,10 @@ class _MetricsSection extends StatelessWidget {
           alunos,
           const SizedBox(height: 12.0),
           professores,
-          const SizedBox(height: 12.0),
-          faturamento,
+          if (!isFranchiseCollaborator) ...[
+            const SizedBox(height: 12.0),
+            faturamento,
+          ],
         ],
       );
     }
@@ -389,8 +390,10 @@ class _MetricsSection extends StatelessWidget {
         Expanded(child: alunos),
         const SizedBox(width: 16.0),
         Expanded(child: professores),
-        const SizedBox(width: 16.0),
-        Expanded(child: faturamento),
+        if (!isFranchiseCollaborator) ...[
+          const SizedBox(width: 16.0),
+          Expanded(child: faturamento),
+        ],
       ],
     );
   }
@@ -564,7 +567,7 @@ class _QuickActionsSection extends StatelessWidget {
         subtitle: 'Calendário de aulas',
         onTap: () => context.pushNamed(CalendarioAulasWidget.routeName),
       ),
-      _QuickActionSpec(
+      if (!isFranchiseCollaborator) _QuickActionSpec(
         icon: Icons.attach_money_rounded,
         title: 'Financeiro',
         subtitle: 'Cobranças e relatórios',

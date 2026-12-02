@@ -1,4 +1,5 @@
 import '/auth/supabase_auth/auth_util.dart';
+import '/auth/franchise_permissions.dart';
 import '/backend/api_requests/api_calls.dart';
 import '/backend/schema/structs/index.dart';
 import '/backend/supabase/supabase.dart';
@@ -163,7 +164,7 @@ class _SidebarWidgetState extends State<SidebarWidget> {
                       onTap: () => _push(ChatWidget.routeName),
                       iconBadge: const _ChatBadge(),
                     ),
-                    _SidebarItem(
+                    if (!isFranchiseCollaborator) _SidebarItem(
                       icon: Icons.attach_money_rounded,
                       label: 'Financeiro',
                       active: route == 'Financeiro',

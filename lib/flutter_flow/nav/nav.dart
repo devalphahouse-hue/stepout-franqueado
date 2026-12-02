@@ -10,6 +10,7 @@ import '/backend/schema/structs/index.dart';
 import '/backend/supabase/supabase.dart';
 
 import '/auth/base_auth_user_provider.dart';
+import '/auth/franchise_permissions.dart';
 
 import '/main.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
@@ -518,6 +519,12 @@ class FFRoute {
         name: name,
         path: path,
         redirect: (context, state) {
+          if (isFranchiseCollaborator &&
+              (name == FinanceiroWidget.routeName ||
+               name == CheckoutWidget.routeName ||
+               name == PlanosWidget.routeName)) {
+            return DashboardWidget.routePath;
+          }
           if (appStateNotifier.shouldRedirect) {
             final redirectLocation = appStateNotifier.getRedirectLocation();
             appStateNotifier.clearRedirectLocation();

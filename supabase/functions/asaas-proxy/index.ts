@@ -16,6 +16,12 @@ async function requireUser(req) {
   const client = createClient(Deno.env.get('SUPABASE_URL'), Deno.env.get('SUPABASE_ANON_KEY'), { global: { headers: { Authorization: auth } } });
   const result = await client.auth.getUser();
   if (result.error || !result.data?.user) throw new PaymentError('Sessão expirada. Entre novamente.', 401);
+  const access = await adminClient().from('franchise_collaborators')
+    .select('id').eq('user_id', result.data.user.id).maybeSingle();
+  if (access.error) throw new PaymentError('Não foi possível verificar a permissão financeira.', 503);
+  if (access.data || result.data.user.app_metadata?.stepout_franchise_access === 'colaboradora') {
+    throw new PaymentError('O acesso financeiro é restrito à responsável pela franquia.', 403);
+  }
   return result.data.user;
 }
 async function paymentForUser(userId, id) {

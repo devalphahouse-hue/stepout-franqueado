@@ -15,6 +15,7 @@ before(async () => {
   db = new PGlite();
   await db.exec(`
     create role anon; create role authenticated; create role service_role;
+    create table franchise_collaborators(id uuid primary key,user_id uuid);
     create table users (id uuid primary key,nome text,email text,cpf text,telefone text,
       data_nascimento text,endereco text,numero text,bairro text,cep text,complemento text,
       id_franquia uuid,ativo_ate date);
@@ -28,7 +29,7 @@ before(async () => {
   await db.exec(fs.readFileSync(path.join(__dirname, '../migrations/20261006150000_payment_safety.sql'), 'utf8'));
 });
 beforeEach(async () => {
-  await db.exec('truncate payment_operations,payment_profiles,cobrancas,franquias,users cascade;');
+  await db.exec('truncate franchise_collaborators,payment_operations,payment_profiles,cobrancas,franquias,users cascade;');
   await db.query(`insert into users values ($1,'Teste','teste@example.invalid','00000000000','11999999999',
     '04/05/1990','Rua Teste','123','Centro','01001000','', $2, '2027-01-01')`, [USER, FRANCHISE]);
   await db.query(`insert into franquias(id,razao_social,user_responsavel,status_franquia) values ($1,'Teste',$2,false)`, [FRANCHISE, USER]);
@@ -129,6 +130,15 @@ function runtime(options = {}) {
 }
 const base = { idcobranca: BILL, clienteid: 'cus_test', valortotal: 10, parcelas: 1, valorParcela: 10, nomecartao: 'Teste', numerocartao: '4111 1111 1111 1111', mesexpiracao: '12', anoexpira: '2030', cvv: '123', email: 'teste@example.invalid', cpf: '000.000.000-00', cep: '01001-000', endereco: 'Rua Teste', numero: '123', telefone: '(11) 99999-9999' };
 const creations = rt => rt.calls.filter(c => c.path === '/v3/payments' && c.method === 'POST');
+test('Colaboradora não acessa nenhuma operação financeira do Asaas', async () => {
+  await db.query('insert into franchise_collaborators values($1,$2)', [BILL, USER]);
+  const rt = runtime();
+  for (const call of ['CriarClienteCall', 'GETClienteCall', 'ConsultarPagamentoCall', 'CancelarCobrancaCall']) {
+    const result = await rt.invoke(call, base);
+    assert.equal(result.http, 403);
+  }
+  assert.equal(rt.calls.length, 0);
+});
 for (const [total,count] of [[10,1],[30,6],[60,12],[20000,1],[25000,6],[30000,12]]) {
   for (const referral of [false,true]) test(`Plano ${total}, ${count} parcelas, indicação ${referral}: total e split preservados`, async () => {
     await db.query('update cobrancas set valor=$1,num_parcelas=$2,valor_parcelas=$3,indicacao=$4 where id=$5', [total,count,total/count,referral ? REFERRER : null,BILL]);

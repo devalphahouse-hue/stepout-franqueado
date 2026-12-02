@@ -1,6 +1,7 @@
 import '/auth/supabase_auth/auth_util.dart';
 import '/custom_code/franchise_payment_plan.dart';
 import '/backend/supabase/supabase.dart';
+import '/auth/franchise_permissions.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/index.dart';
@@ -83,9 +84,8 @@ class _LoginWidgetState extends State<LoginWidget> {
       if (_model.userlogado?.length != 0) {
         FFAppState().idfranquia = _model.userlogado!.firstOrNull!.idFranquia!;
         safeSetState(() {});
-        _model.fraquiaativa = await FranquiasTable().queryRows(
-          queryFn: (q) =>
-              q.eqOrNull('id', _model.userlogado?.firstOrNull?.idFranquia),
+        _model.fraquiaativa = await loadOperationalFranchise(
+          _model.userlogado?.firstOrNull?.idFranquia,
         );
         if (_model.fraquiaativa?.firstOrNull?.statusFranquia == true) {
           context.pushNamedAuth(
@@ -100,7 +100,15 @@ class _LoginWidgetState extends State<LoginWidget> {
             },
           );
         } else {
-          await _routeForInactiveFranquia();
+          if (isFranchiseCollaborator) {
+            await authManager.signOut();
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              content: Text('Franquia inativa. Fale com a responsável pelo acesso.'),
+            ));
+          } else {
+            await _routeForInactiveFranquia();
+          }
         }
       } else {
         GoRouter.of(context).prepareAuthEvent();

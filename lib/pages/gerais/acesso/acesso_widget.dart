@@ -1,10 +1,12 @@
 import '/componentes/sidebar/sidebar_widget.dart';
+import '/auth/franchise_permissions.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'acesso_model.dart';
+import 'cadastro_colaboradora.dart';
 export 'acesso_model.dart';
 
 const Color _kProfessorColor = Color(0xFF1A56DB);
@@ -111,6 +113,10 @@ class _AcessoWidgetState extends State<AcessoWidget> {
                       children: [
                         _buildHeader(theme, isMobile),
                         const SizedBox(height: 24),
+                        if (!isFranchiseCollaborator) ...[
+                          const CadastroColaboradora(),
+                          const SizedBox(height: 24),
+                        ],
                         _buildCard(
                           theme: theme,
                           isMobile: isMobile,
@@ -243,7 +249,7 @@ class _AcessoWidgetState extends State<AcessoWidget> {
         ),
         const SizedBox(height: 4),
         Text(
-          'Copie o link do portal ou das lojas de aplicativos e envie para o professor ou para o aluno.',
+          'Cadastre a equipe da franquia e compartilhe os links de acesso com professores e alunos.',
           style: GoogleFonts.inter(
             fontSize: 13.5,
             color: theme.secondaryText,

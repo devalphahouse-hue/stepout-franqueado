@@ -1,4 +1,5 @@
 import '/auth/supabase_auth/auth_util.dart';
+import '/auth/franchise_permissions.dart';
 import '/backend/api_requests/api_calls.dart';
 import '/backend/schema/structs/index.dart';
 import '/backend/supabase/supabase.dart';
@@ -809,7 +810,7 @@ class _DetalhesAlunoWidgetState extends State<DetalhesAlunoWidget> {
                                 ),
                               ),
                               SizedBox(height: isCompact ? 14.0 : 18.0),
-                              _SectionCard(
+                              if (!isFranchiseCollaborator) _SectionCard(
                                 title: 'Financeiro',
                                 subtitle:
                                     'Cobranças do aluno e gestão de novos pagamentos.',

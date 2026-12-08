@@ -89,8 +89,10 @@ async function handle(userId, call, variables) {
   }
   if (/^CriarCobranca(Cartao|Pix)(Com|Sem)SplitCall$/.test(call)) return createPayment(userId, variables, call.includes('Cartao'));
   if (call === 'CriarClienteCall') {
+    const buyer = checkDb(await adminClient().from('users').select('*').eq('id', userId).maybeSingle());
+    if (!buyer || buyer.deleted_at || !String(buyer.email || '').trim()) throw new PaymentError('Cadastro do cliente indisponível.', 403);
     const stored = checkDb(await adminClient().from('payment_profiles').select('profile').eq('user_id', userId).maybeSingle());
-    if (stored?.profile) variables = { ...variables, nome: stored.profile.name, cpf: stored.profile.cpfCnpj, email: stored.profile.email };
+    variables = { ...variables, nome: stored?.profile?.name || buyer.nome, cpf: stored?.profile?.cpfCnpj || buyer.cpf, email: String(stored?.profile?.email || buyer.email).trim() };
     // Reuse the same customer on retries, instead of creating duplicates.
     const list = await asaasFetch('GET', 'v3/customers', undefined, { email: variables.email, cpfCnpj: String(variables.cpf || '').replace(/\D/g, '') });
     if (list.statusCode < 200 || list.statusCode >= 300) return list;
@@ -98,9 +100,11 @@ async function handle(userId, call, variables) {
     return asaasFetch('POST', 'v3/customers', { name: variables.nome, cpfCnpj: String(variables.cpf || '').replace(/\D/g, ''), email: variables.email });
   }
   if (call === 'GETClienteCall') {
-    const user = checkDb(await adminClient().from('users').select('email').eq('id', userId).maybeSingle());
-    if (!user || variables.email !== user.email) throw new PaymentError('Cliente não disponível.', 403);
-    return asaasFetch('GET', 'v3/customers', undefined, { email: user.email });
+    const user = checkDb(await adminClient().from('users').select('email,deleted_at').eq('id', userId).maybeSingle());
+    if (!user || user.deleted_at || !String(user.email || '').trim()) throw new PaymentError('Cadastro do cliente indisponível.', 403);
+    // Published clients can lose their in-memory email on refresh/deep links.
+    // Scope the lookup to the verified account, never to a supplied email.
+    return asaasFetch('GET', 'v3/customers', undefined, { email: String(user.email).trim() });
   }
   if (call === 'GETQRCodeCall' || call === 'GETStatusPixCall') {
     const invoice = await paymentForUser(userId, variables.id);

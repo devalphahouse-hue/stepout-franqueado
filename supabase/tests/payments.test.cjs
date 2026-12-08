@@ -95,7 +95,7 @@ function runtime(options = {}) {
     Deno: { env: { get: key => ({ SUPABASE_URL: 'https://offline.invalid', SUPABASE_ANON_KEY: 'fake', SUPABASE_SERVICE_ROLE_KEY: 'fake', ASAAS_ACCESS_TOKEN: 'fake', ASAAS_BASE_URL: 'https://offline.invalid/', ASAAS_WEBHOOK_TOKEN: 'fake-webhook' })[key] }, serve: fn => served.push(fn) },
     fetch: async (url, config) => {
       const uri = new URL(url), body = config.body ? JSON.parse(config.body) : null;
-      calls.push({ method: config.method, path: uri.pathname, body });
+      calls.push({ method: config.method, path: uri.pathname, query: Object.fromEntries(uri.searchParams), body });
       if (uri.pathname === '/v3/payments' && config.method === 'POST') {
         if (options.paymentError) return new Response(JSON.stringify({ errors: [{ description: 'Cartão recusado' }] }), { status: 400 });
         const payment = { id: 'pay_test_' + nextId++, status: options.paymentStatus || 'CONFIRMED', billingType: body.billingType, externalReference: body.externalReference, value: body.value ?? body.totalValue / body.installmentCount };
@@ -129,6 +129,26 @@ function runtime(options = {}) {
   };
 }
 const base = { idcobranca: BILL, clienteid: 'cus_test', valortotal: 10, parcelas: 1, valorParcela: 10, nomecartao: 'Teste', numerocartao: '4111 1111 1111 1111', mesexpiracao: '12', anoexpira: '2030', cvv: '123', email: 'teste@example.invalid', cpf: '000.000.000-00', cep: '01001-000', endereco: 'Rua Teste', numero: '123', telefone: '(11) 99999-9999' };
+
+test('Customer lookup restores the signed-in account when client email is empty or stale',async()=>{
+  for(const email of ['', 'other@example.invalid', ' TESTE@example.invalid ']){
+    const rt=runtime();const result=await rt.invoke('GETClienteCall',{email});
+    assert.equal(result.statusCode,200);
+    assert.equal(rt.calls[0].query.email,'teste@example.invalid');
+    assert.equal(rt.calls.filter(call=>call.path==='/v3/payments').length,0);
+  }
+});
+test('Missing account cannot use a supplied email to query another customer',async()=>{
+  const rt=runtime({userId:OTHER});const result=await rt.invoke('GETClienteCall',{email:'teste@example.invalid'});
+  assert.equal(result.statusCode,403);assert.equal(rt.calls.length,0);
+});
+test('Student customer creation uses server profile after losing browser state',async()=>{
+  await db.exec('delete from payment_profiles');const rt=runtime();
+  const result=await rt.invoke('CriarClienteCall',{email:'other@example.invalid',nome:'Wrong user',cpf:'99999999999'});
+  assert.equal(result.statusCode,200);
+  const created=rt.calls.find(call=>call.path==='/v3/customers'&&call.method==='POST');
+  assert.equal(created.body.email,'teste@example.invalid');assert.equal(created.body.name,'Teste');assert.equal(created.body.cpfCnpj,'00000000000');
+});
 const creations = rt => rt.calls.filter(c => c.path === '/v3/payments' && c.method === 'POST');
 test('Colaboradora não acessa nenhuma operação financeira do Asaas', async () => {
   await db.query('insert into franchise_collaborators values($1,$2)', [BILL, USER]);

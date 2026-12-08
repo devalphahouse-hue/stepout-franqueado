@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '/backend/api_requests/api_calls.dart';
+import '/components/checkout_presentation.dart';
 import '/backend/cloud_functions/cloud_functions.dart';
 import '/custom_code/franchise_payment_plan.dart';
 import '/backend/supabase/supabase.dart';
@@ -470,141 +471,40 @@ class _CheckoutFormPanel extends StatelessWidget {
     return Container(
       color: theme.secondaryBackground,
       child: Center(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.symmetric(
-            horizontal: isCompact ? 16.0 : 32.0,
-            vertical: isCompact ? 16.0 : 32.0,
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480.0),
-            child: Form(
-              key: formKey,
-              autovalidateMode: AutovalidateMode.onUserInteraction,
-              child: Column(
+          child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: CheckoutEntrance(
+              child: Form(
+            key: formKey,
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      _BackPill(onTap: onBack),
-                      const SizedBox(width: 14.0),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'Pagamento',
-                              style: theme.headlineMedium.override(
-                                font: GoogleFonts.interTight(
-                                  fontWeight: FontWeight.w800,
-                                ),
-                                fontSize: 24.0,
-                                fontWeight: FontWeight.w800,
-                                color: theme.primaryText,
-                                letterSpacing: 0.0,
-                              ),
-                            ),
-                            const SizedBox(height: 2.0),
-                            Text(
-                              'Conclua a contratação da sua franquia.',
-                              style: theme.bodyMedium.override(
-                                font: GoogleFonts.inter(),
-                                fontSize: 13.5,
-                                color: theme.secondaryText,
-                                letterSpacing: 0.0,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                  Align(
+                      alignment: Alignment.centerLeft,
+                      child: _BackPill(onTap: onBack)),
+                  const SizedBox(height: 20),
+                  CheckoutHeader(
+                    installments: parcelas ?? 1,
+                    installmentAmount: valorParcela ?? valor ?? 0,
+                    total: valor ?? 0,
+                    onSelectCard: () {},
                   ),
-                  const SizedBox(height: 16.0),
-                  _ResumoCard(
-                    valor: valor,
-                    parcelas: parcelas,
-                    valorParcela: valorParcela,
-                    tipoCadastro: tipoCadastro,
-                    formatBRL: formatBRL,
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: Text(
+                        tipoCadastro == 'Pessoa Jurídica'
+                            ? 'Cobrança como Pessoa Jurídica'
+                            : 'Cobrança como Pessoa Física',
+                        style: theme.bodySmall),
                   ),
-                  const SizedBox(height: 16.0),
-                  _SectionCard(
-                    icon: Icons.credit_card_rounded,
-                    title: 'Forma de pagamento',
-                    subtitle: 'Pagamento seguro processado pela Asaas.',
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        color: theme.primary.withValues(alpha: 0.06),
-                        borderRadius: BorderRadius.circular(12.0),
-                        border: Border.all(color: theme.primary, width: 1.4),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: theme.primary,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            alignment: Alignment.center,
-                            child: const Icon(
-                              Icons.credit_card_rounded,
-                              color: Colors.white,
-                              size: 18,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Cartão de crédito',
-                                  style: theme.titleSmall.override(
-                                    font: GoogleFonts.interTight(
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    color: theme.primaryText,
-                                    letterSpacing: 0.0,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'Visa, Mastercard, Elo, Amex e mais.',
-                                  style: theme.bodySmall.override(
-                                    font: GoogleFonts.inter(),
-                                    fontSize: 12,
-                                    color: theme.secondaryText,
-                                    letterSpacing: 0.0,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Icon(
-                            Icons.check_circle_rounded,
-                            color: theme.primary,
-                            size: 20,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16.0),
                   _SectionCard(
                     icon: Icons.lock_outline_rounded,
                     title: 'Dados do cartão',
-                    subtitle: 'Seus dados são criptografados e seguros.',
+                    subtitle: 'Preencha os dados do titular do cartão.',
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -681,7 +581,7 @@ class _CheckoutFormPanel extends StatelessWidget {
                             Expanded(
                               child: _LabeledField(
                                 label: 'CVV',
-                                hint: '000',
+                                hint: 'CVV',
                                 icon: Icons.shield_outlined,
                                 controller: model.txCvvTextController!,
                                 focusNode: model.txCvvFocusNode!,
@@ -716,178 +616,28 @@ class _CheckoutFormPanel extends StatelessWidget {
                                 : 'o CPF',
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 24.0),
-                  _PrimaryButton(
-                    label: processing
-                        ? 'Processando…'
-                        : paymentSubmitted
-                            ? 'Consultar pagamento'
-                            : 'Pagar ${formatBRL(valor)}',
-                    loading: processing,
-                    onTap: onPay,
-                    icon: Icons.lock_rounded,
-                  ),
-                  const SizedBox(height: 12.0),
-                  Center(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.verified_user_outlined,
-                          size: 14,
-                          color: theme.secondaryText,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Pagamento processado com criptografia ponta a ponta.',
-                          style: theme.bodySmall.override(
-                            font: GoogleFonts.inter(),
-                            fontSize: 11.5,
-                            color: theme.secondaryText,
-                            letterSpacing: 0.0,
-                          ),
+                        const SizedBox(height: 24),
+                        _PrimaryButton(
+                          label: processing
+                              ? 'Processando…'
+                              : paymentSubmitted
+                                  ? 'Consultar pagamento'
+                                  : 'Confirmar pagamento',
+                          loading: processing,
+                          onTap: onPay,
+                          icon: Icons.lock_outline_rounded,
                         ),
                       ],
                     ),
                   ),
-                ],
-              ),
-            ),
-          ),
+                  const SizedBox(height: 14),
+                  const Text('Pagamento processado pelo Asaas.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12, color: Color(0xFF697B7D))),
+                ]),
+          )),
         ),
-      ),
-    );
-  }
-}
-
-class _ResumoCard extends StatelessWidget {
-  const _ResumoCard({
-    required this.valor,
-    required this.parcelas,
-    required this.valorParcela,
-    required this.tipoCadastro,
-    required this.formatBRL,
-  });
-
-  final double? valor;
-  final int? parcelas;
-  final double? valorParcela;
-  final String? tipoCadastro;
-  final String Function(double?) formatBRL;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = FlutterFlowTheme.of(context);
-    final isInstallment = (parcelas ?? 1) > 1;
-    return Container(
-      padding: const EdgeInsets.all(20.0),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [theme.primary, theme.primary.withValues(alpha: 0.85)],
-        ),
-        borderRadius: BorderRadius.circular(18.0),
-        boxShadow: [
-          BoxShadow(
-            color: theme.primary.withValues(alpha: 0.20),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.workspace_premium_rounded,
-                      size: 12,
-                      color: Colors.white,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'CONTRATAÇÃO DE FRANQUIA',
-                      style: theme.labelMedium.override(
-                        font: GoogleFonts.inter(fontWeight: FontWeight.w700),
-                        fontSize: 10.0,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                        letterSpacing: 0.8,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12.0),
-          Text(
-            isInstallment
-                ? '${parcelas}x de ${formatBRL(valorParcela)}'
-                : formatBRL(valor),
-            style: theme.headlineLarge.override(
-              font: GoogleFonts.interTight(fontWeight: FontWeight.w800),
-              fontSize: 30.0,
-              fontWeight: FontWeight.w800,
-              color: Colors.white,
-              letterSpacing: -0.5,
-            ),
-          ),
-          const SizedBox(height: 4.0),
-          Text(
-            isInstallment
-                ? 'Valor total: ${formatBRL(valor)}'
-                : 'Pagamento à vista',
-            style: theme.bodyMedium.override(
-              font: GoogleFonts.inter(),
-              fontSize: 13.0,
-              color: Colors.white.withValues(alpha: 0.92),
-              letterSpacing: 0.0,
-            ),
-          ),
-          const SizedBox(height: 14.0),
-          Container(height: 1, color: Colors.white.withValues(alpha: 0.18)),
-          const SizedBox(height: 12.0),
-          Row(
-            children: [
-              const Icon(
-                Icons.account_balance_outlined,
-                color: Colors.white,
-                size: 16,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  tipoCadastro == 'Pessoa Jurídica'
-                      ? 'Cobrança como Pessoa Jurídica'
-                      : 'Cobrança como Pessoa Física',
-                  style: theme.bodySmall.override(
-                    font: GoogleFonts.inter(fontWeight: FontWeight.w600),
-                    fontSize: 12.0,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                    letterSpacing: 0.0,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+      )),
     );
   }
 }
@@ -952,18 +702,11 @@ class _SectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = FlutterFlowTheme.of(context);
     return Container(
-      padding: const EdgeInsets.all(20.0),
+      padding: const EdgeInsets.all(28.0),
       decoration: BoxDecoration(
         color: theme.primaryBackground,
-        borderRadius: BorderRadius.circular(18.0),
-        border: Border.all(color: theme.alternate, width: 1.0),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 20,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(22.0),
+        border: Border.all(color: const Color(0xFFE2E9E8)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1082,55 +825,8 @@ class _LabeledField extends StatelessWidget {
             letterSpacing: 0.0,
           ),
           cursorColor: theme.primary,
-          decoration: InputDecoration(
-            isDense: true,
-            hintText: hint,
-            hintStyle: theme.bodyMedium.override(
-              font: GoogleFonts.inter(),
-              fontSize: 14.5,
-              color: theme.secondaryText,
-              letterSpacing: 0.0,
-            ),
-            errorStyle: theme.bodySmall.override(
-              font: GoogleFonts.inter(fontWeight: FontWeight.w500),
-              fontSize: 11.0,
-              fontWeight: FontWeight.w500,
-              color: theme.error,
-              letterSpacing: 0.0,
-              lineHeight: 1.1,
-            ),
-            errorMaxLines: 1,
-            prefixIcon: Padding(
-              padding: const EdgeInsets.only(left: 14.0, right: 10.0),
-              child: Icon(icon, color: theme.secondaryText, size: 20.0),
-            ),
-            prefixIconConstraints: const BoxConstraints(
-              minWidth: 0,
-              minHeight: 0,
-            ),
-            filled: true,
-            fillColor: theme.secondaryBackground,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 14.0,
-              vertical: 14.0,
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderSide: BorderSide(color: theme.alternate, width: 1.0),
-              borderRadius: BorderRadius.circular(12.0),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderSide: BorderSide(color: theme.primary, width: 1.5),
-              borderRadius: BorderRadius.circular(12.0),
-            ),
-            errorBorder: OutlineInputBorder(
-              borderSide: BorderSide(color: theme.error, width: 1.0),
-              borderRadius: BorderRadius.circular(12.0),
-            ),
-            focusedErrorBorder: OutlineInputBorder(
-              borderSide: BorderSide(color: theme.error, width: 1.5),
-              borderRadius: BorderRadius.circular(12.0),
-            ),
-          ),
+          decoration: checkoutInputDecoration(context, hint, icon)
+              .copyWith(errorMaxLines: 2),
         ),
       ],
     );
@@ -1182,10 +878,13 @@ class _PrimaryButtonState extends State<_PrimaryButton> {
         onTap: widget.loading ? null : widget.onTap,
         child: AnimatedScale(
           scale: _pressed ? 0.98 : 1.0,
-          duration: const Duration(milliseconds: 120),
+          duration: Duration(
+              milliseconds: MediaQuery.of(context).disableAnimations ? 0 : 120),
           curve: Curves.easeOut,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
+            duration: Duration(
+                milliseconds:
+                    MediaQuery.of(context).disableAnimations ? 0 : 160),
             curve: Curves.easeOut,
             height: 52.0,
             decoration: BoxDecoration(

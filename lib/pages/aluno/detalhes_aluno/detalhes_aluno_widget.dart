@@ -8,6 +8,7 @@ import '/componentes/sidebar/sidebar_widget.dart';
 import '/flutter_flow/flutter_flow_data_table.dart';
 import '/flutter_flow/flutter_flow_drop_down.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
+import '/flutter_flow/custom_functions.dart' as functions;
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/form_field_controller.dart';
 import '/flutter_flow/upload_data.dart';
@@ -2517,23 +2518,16 @@ class _StatusCell extends StatelessWidget {
   final CobrancasRow item;
   @override
   Widget build(BuildContext context) {
-    final status = item.statusCobranca ?? 'Aguardando';
-    Color color = theme.secondaryText;
-    final lower = status.toLowerCase();
-    if (lower.contains('pag') || lower.contains('conclu')) {
-      color = theme.primary;
-    } else if (lower.contains('atras') || lower.contains('falh')) {
-      color = theme.error;
-    } else if (lower.contains('aguard')) {
-      color = theme.warning;
-    }
+    final label = functions.cobrancaStatusLabel(item.statusCobranca);
+    final status = label == 'Paga' ? 'Pago' : label;
+    final color = functions.cobrancaStatusColorFg(item.statusCobranca);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12.0),
       child: Container(
         padding:
             const EdgeInsets.symmetric(horizontal: 10.0, vertical: 5.0),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
+          color: functions.cobrancaStatusColorBg(item.statusCobranca),
           borderRadius: BorderRadius.circular(999.0),
         ),
         child: Text(
@@ -2566,7 +2560,9 @@ class _AcoesCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ativa = item.statusPlat != 'Cancelada' &&
-        item.statusPlat != 'Concluída';
+        item.statusPlat != 'Concluída' &&
+        functions.cobrancaStatusLabel(item.statusCobranca) != 'Paga' &&
+        functions.cobrancaStatusLabel(item.statusCobranca) != 'Cancelada';
     if (!ativa) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12.0),

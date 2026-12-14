@@ -25,6 +25,9 @@ import 'package:webviewx_plus/webviewx_plus.dart';
 import 'detalhes_aluno_model.dart';
 export 'detalhes_aluno_model.dart';
 
+double _discountedPrice(double? price, int? percent) =>
+    (((price ?? 0) * (100 - (percent ?? 0).clamp(0, 100))).round()) / 100;
+
 class DetalhesAlunoWidget extends StatefulWidget {
   const DetalhesAlunoWidget({
     super.key,
@@ -157,20 +160,16 @@ class _DetalhesAlunoWidgetState extends State<DetalhesAlunoWidget> {
   }
 
   Future<void> _handleCepLookup() async {
-    final cep =
-        _model.textController7!.text.replaceAll(RegExp(r'\D'), '');
+    final cep = _model.textController7!.text.replaceAll(RegExp(r'\D'), '');
     if (cep.length != 8) return;
-    _model.apiCEP =
-        await BuscarCEPCall.call(cep: _model.textController7!.text);
+    _model.apiCEP = await BuscarCEPCall.call(cep: _model.textController7!.text);
     if (!(_model.apiCEP?.succeeded ?? false)) return;
     final body = _model.apiCEP?.jsonBody ?? '';
     safeSetState(() {
       _model.txtPaisTextController!.text = 'Brasil';
       _model.txtRuaTextController!.text = BuscarCEPCall.rua(body) ?? '';
-      _model.textBairroTextController!.text =
-          BuscarCEPCall.bairro(body) ?? '';
-      _model.textCidadeTextController!.text =
-          BuscarCEPCall.cidade(body) ?? '';
+      _model.textBairroTextController!.text = BuscarCEPCall.bairro(body) ?? '';
+      _model.textCidadeTextController!.text = BuscarCEPCall.cidade(body) ?? '';
       _model.ufTextController!.text = BuscarCEPCall.uf(body) ?? '';
     });
   }
@@ -186,8 +185,7 @@ class _DetalhesAlunoWidgetState extends State<DetalhesAlunoWidget> {
             .every((m) => validateFileFormat(m.storagePath, context))) {
       return;
     }
-    safeSetState(
-        () => _model.isDataUploading_uploadFotoPerfil = true);
+    safeSetState(() => _model.isDataUploading_uploadFotoPerfil = true);
     var uploadedLocal = <FFUploadedFile>[];
     var downloadUrls = <String>[];
     try {
@@ -251,8 +249,7 @@ class _DetalhesAlunoWidgetState extends State<DetalhesAlunoWidget> {
     if (errorMsg != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content:
-              Text(errorMsg, style: const TextStyle(color: Colors.white)),
+          content: Text(errorMsg, style: const TextStyle(color: Colors.white)),
           backgroundColor: theme.error,
           duration: const Duration(milliseconds: 3500),
         ),
@@ -276,8 +273,7 @@ class _DetalhesAlunoWidgetState extends State<DetalhesAlunoWidget> {
           'experiencias_do_aluno': _model.textController16!.text,
           'disponilidade_e_preferencias': _model.textController17!.text,
         },
-        matchingRows: (rows) =>
-            rows.eqOrNull('user_id', widget.idaluno),
+        matchingRows: (rows) => rows.eqOrNull('user_id', widget.idaluno),
       );
       await UsersTable().update(
         data: {
@@ -328,13 +324,11 @@ class _DetalhesAlunoWidgetState extends State<DetalhesAlunoWidget> {
                     'O registro será desativado e o aluno perderá acesso ao app.'),
                 actions: [
                   TextButton(
-                    onPressed: () =>
-                        Navigator.pop(alertDialogContext, false),
+                    onPressed: () => Navigator.pop(alertDialogContext, false),
                     child: const Text('Cancelar'),
                   ),
                   TextButton(
-                    onPressed: () =>
-                        Navigator.pop(alertDialogContext, true),
+                    onPressed: () => Navigator.pop(alertDialogContext, true),
                     child: const Text('Excluir'),
                   ),
                 ],
@@ -362,7 +356,8 @@ class _DetalhesAlunoWidgetState extends State<DetalhesAlunoWidget> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Não foi possível concluir a exclusão. Tente novamente.'),
+          content:
+              Text('Não foi possível concluir a exclusão. Tente novamente.'),
           duration: Duration(seconds: 4),
         ),
       );
@@ -388,8 +383,7 @@ class _DetalhesAlunoWidgetState extends State<DetalhesAlunoWidget> {
     }
     await MetaAlunosTable().update(
       data: {'turma': _model.dropDownValue1},
-      matchingRows: (rows) =>
-          rows.eqOrNull('user_id', widget.idaluno),
+      matchingRows: (rows) => rows.eqOrNull('user_id', widget.idaluno),
     );
     if (!mounted) return;
     safeSetState(() {
@@ -423,8 +417,7 @@ class _DetalhesAlunoWidgetState extends State<DetalhesAlunoWidget> {
 
   Future<void> _enviarCobrancaInicial() async {
     if (_sendingCobranca) return;
-    if (_model.dropDownPlanoValue == null ||
-        _model.dropDownPlanoValue == '0') {
+    if (_model.dropDownPlanoValue == null || _model.dropDownPlanoValue == '0') {
       await showDialog(
         context: context,
         builder: (alertDialogContext) {
@@ -459,8 +452,11 @@ class _DetalhesAlunoWidgetState extends State<DetalhesAlunoWidget> {
         'desconto': _model.dropDownDescontoValue,
         'indicacao': _model.dadosfranquia?.firstOrNull?.idIndicacao,
         'num_parcelas': _model.planoDeta?.firstOrNull?.numParcelas,
-        'valor_parcelas': _model.planoDeta?.firstOrNull?.valorParcela,
-        'valor': _model.planoDeta?.firstOrNull?.precoPlano,
+        'valor_parcelas': _discountedPrice(
+            _model.planoDeta?.firstOrNull?.valorParcela,
+            _model.dropDownDescontoValue),
+        'valor': _discountedPrice(_model.planoDeta?.firstOrNull?.precoPlano,
+            _model.dropDownDescontoValue),
       });
       if (!mounted) return;
       _model.clearCobrancaCache();
@@ -518,8 +514,11 @@ class _DetalhesAlunoWidgetState extends State<DetalhesAlunoWidget> {
         'plano_aluno': _model.dropDownPlano123Value,
         'desconto': _model.dropDownDesconto123Value,
         'indicacao': _model.dadosfranquia2?.firstOrNull?.idIndicacao,
-        'valor': _model.planoDetalhe?.firstOrNull?.precoPlano,
-        'valor_parcelas': _model.planoDetalhe?.firstOrNull?.valorParcela,
+        'valor': _discountedPrice(_model.planoDetalhe?.firstOrNull?.precoPlano,
+            _model.dropDownDesconto123Value),
+        'valor_parcelas': _discountedPrice(
+            _model.planoDetalhe?.firstOrNull?.valorParcela,
+            _model.dropDownDesconto123Value),
         'num_parcelas': _model.planoDetalhe?.firstOrNull?.numParcelas,
       });
       if (!mounted) return;
@@ -554,8 +553,8 @@ class _DetalhesAlunoWidgetState extends State<DetalhesAlunoWidget> {
           elevation: 0,
           insetPadding: EdgeInsets.zero,
           backgroundColor: Colors.transparent,
-          alignment: AlignmentDirectional.center
-              .resolve(Directionality.of(context)),
+          alignment:
+              AlignmentDirectional.center.resolve(Directionality.of(context)),
           child: WebViewAware(
             child: GestureDetector(
               onTap: () {
@@ -586,13 +585,11 @@ class _DetalhesAlunoWidgetState extends State<DetalhesAlunoWidget> {
                     'A cobrança não poderá ser paga depois do cancelamento.'),
                 actions: [
                   TextButton(
-                    onPressed: () =>
-                        Navigator.pop(alertDialogContext, false),
+                    onPressed: () => Navigator.pop(alertDialogContext, false),
                     child: const Text('Manter'),
                   ),
                   TextButton(
-                    onPressed: () =>
-                        Navigator.pop(alertDialogContext, true),
+                    onPressed: () => Navigator.pop(alertDialogContext, true),
                     child: const Text('Cancelar cobrança'),
                   ),
                 ],
@@ -694,8 +691,8 @@ class _DetalhesAlunoWidgetState extends State<DetalhesAlunoWidget> {
                         child: Text(
                           'Aluno não encontrado.',
                           style: theme.bodyMedium.override(
-                            font: GoogleFonts.inter(
-                                fontWeight: FontWeight.w500),
+                            font:
+                                GoogleFonts.inter(fontWeight: FontWeight.w500),
                             fontWeight: FontWeight.w500,
                             color: theme.secondaryText,
                           ),
@@ -706,8 +703,7 @@ class _DetalhesAlunoWidgetState extends State<DetalhesAlunoWidget> {
                       future: _model
                           .metaAula(
                         requestFn: () => MetaAlunosTable().querySingleRow(
-                          queryFn: (q) =>
-                              q.eqOrNull('user_id', widget.idaluno),
+                          queryFn: (q) => q.eqOrNull('user_id', widget.idaluno),
                         ),
                       )
                           .then((result) {
@@ -722,10 +718,10 @@ class _DetalhesAlunoWidgetState extends State<DetalhesAlunoWidget> {
                             ? metaSnap.data!.first
                             : null;
                         _hydrate(user, meta);
-                        final fotoExibida = _model
-                                .uploadedFileUrl_uploadFotoPerfil.isNotEmpty
-                            ? _model.uploadedFileUrl_uploadFotoPerfil
-                            : (user.imagemPerfil ?? '');
+                        final fotoExibida =
+                            _model.uploadedFileUrl_uploadFotoPerfil.isNotEmpty
+                                ? _model.uploadedFileUrl_uploadFotoPerfil
+                                : (user.imagemPerfil ?? '');
 
                         return SingleChildScrollView(
                           primary: false,
@@ -740,8 +736,7 @@ class _DetalhesAlunoWidgetState extends State<DetalhesAlunoWidget> {
                               _Header(
                                 isCompact: isCompact,
                                 onBack: () => context.safePop(),
-                                onDelete:
-                                    _deleting ? null : _deleteAluno,
+                                onDelete: _deleting ? null : _deleteAluno,
                                 deleting: _deleting,
                               ),
                               SizedBox(height: isCompact ? 16.0 : 22.0),
@@ -753,8 +748,8 @@ class _DetalhesAlunoWidgetState extends State<DetalhesAlunoWidget> {
                                 child: _DadosPessoaisSection(
                                   model: _model,
                                   fotoUrl: fotoExibida,
-                                  uploading: _model
-                                      .isDataUploading_uploadFotoPerfil,
+                                  uploading:
+                                      _model.isDataUploading_uploadFotoPerfil,
                                   onPickPhoto: _pickPhoto,
                                   isCompact: isCompact,
                                 ),
@@ -791,8 +786,7 @@ class _DetalhesAlunoWidgetState extends State<DetalhesAlunoWidget> {
                                     _alterarTurmaOpen = !_alterarTurmaOpen;
                                     if (!_alterarTurmaOpen) {
                                       _model.dropDownValue1 = null;
-                                      _model.dropDownValueController1
-                                          ?.reset();
+                                      _model.dropDownValueController1?.reset();
                                     }
                                   }),
                                   onSave: _alterarTurma,
@@ -811,23 +805,23 @@ class _DetalhesAlunoWidgetState extends State<DetalhesAlunoWidget> {
                                 ),
                               ),
                               SizedBox(height: isCompact ? 14.0 : 18.0),
-                              if (!isFranchiseCollaborator) _SectionCard(
-                                title: 'Financeiro',
-                                subtitle:
-                                    'Cobranças do aluno e gestão de novos pagamentos.',
-                                icon: Icons.attach_money_rounded,
-                                child: _FinanceiroSection(
-                                  model: _model,
-                                  userId: user.id,
-                                  isCompact: isCompact,
-                                  sendingCobranca: _sendingCobranca,
-                                  onEnviarInicial: _enviarCobrancaInicial,
-                                  onEnviarRenovacao:
-                                      _enviarCobrancaRenovacao,
-                                  onReenviar: _showCobrancaDialog,
-                                  onCancelar: _cancelarCobranca,
+                              if (!isFranchiseCollaborator)
+                                _SectionCard(
+                                  title: 'Financeiro',
+                                  subtitle:
+                                      'Cobranças do aluno e gestão de novos pagamentos.',
+                                  icon: Icons.attach_money_rounded,
+                                  child: _FinanceiroSection(
+                                    model: _model,
+                                    userId: user.id,
+                                    isCompact: isCompact,
+                                    sendingCobranca: _sendingCobranca,
+                                    onEnviarInicial: _enviarCobrancaInicial,
+                                    onEnviarRenovacao: _enviarCobrancaRenovacao,
+                                    onReenviar: _showCobrancaDialog,
+                                    onCancelar: _cancelarCobranca,
+                                  ),
                                 ),
-                              ),
                               SizedBox(height: isCompact ? 22.0 : 28.0),
                               _SaveButton(
                                 loading: _saving,
@@ -998,8 +992,7 @@ class _IconPillButtonState extends State<_IconPillButton> {
     final accent = widget.destructive ? theme.error : theme.primary;
     final disabled = widget.onTap == null || widget.loading;
     return MouseRegion(
-      cursor:
-          disabled ? SystemMouseCursors.basic : SystemMouseCursors.click,
+      cursor: disabled ? SystemMouseCursors.basic : SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
@@ -1034,9 +1027,7 @@ class _IconPillButtonState extends State<_IconPillButton> {
                   size: 20.0,
                   color: _hovered && !disabled
                       ? accent
-                      : (widget.destructive
-                          ? theme.error
-                          : theme.primaryText),
+                      : (widget.destructive ? theme.error : theme.primaryText),
                 ),
         ),
       ),
@@ -1434,8 +1425,7 @@ class _PhotoChipState extends State<_PhotoChip> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           curve: Curves.easeOut,
-          padding:
-              const EdgeInsets.symmetric(horizontal: 12.0, vertical: 10.0),
+          padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 10.0),
           decoration: BoxDecoration(
             color: _hovered
                 ? theme.primary.withValues(alpha: 0.06)
@@ -1695,11 +1685,12 @@ class _TurmaSection extends StatelessWidget {
           }),
           builder: (context, snapshot) {
             final loading = !snapshot.hasData;
-            final turma =
-                (snapshot.data?.isNotEmpty ?? false) ? snapshot.data!.first : null;
+            final turma = (snapshot.data?.isNotEmpty ?? false)
+                ? snapshot.data!.first
+                : null;
             return Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 14.0, vertical: 14.0),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 14.0, vertical: 14.0),
               decoration: BoxDecoration(
                 color: theme.secondaryBackground,
                 borderRadius: BorderRadius.circular(12.0),
@@ -1728,8 +1719,8 @@ class _TurmaSection extends StatelessWidget {
                         Text(
                           'Turma atual',
                           style: theme.labelMedium.override(
-                            font: GoogleFonts.inter(
-                                fontWeight: FontWeight.w600),
+                            font:
+                                GoogleFonts.inter(fontWeight: FontWeight.w600),
                             fontWeight: FontWeight.w600,
                             fontSize: 12.0,
                             color: theme.secondaryText,
@@ -1742,8 +1733,8 @@ class _TurmaSection extends StatelessWidget {
                               ? 'Carregando...'
                               : (turma?.nomeDaTurma ?? 'Sem turma vinculada'),
                           style: theme.bodyMedium.override(
-                            font: GoogleFonts.inter(
-                                fontWeight: FontWeight.w700),
+                            font:
+                                GoogleFonts.inter(fontWeight: FontWeight.w700),
                             fontWeight: FontWeight.w700,
                             fontSize: 14.0,
                             color: theme.primaryText,
@@ -1800,8 +1791,7 @@ class _TurmaSection extends StatelessWidget {
                       Text(
                         'Carregando turmas...',
                         style: theme.bodyMedium.override(
-                          font: GoogleFonts.inter(
-                              fontWeight: FontWeight.w500),
+                          font: GoogleFonts.inter(fontWeight: FontWeight.w500),
                           fontWeight: FontWeight.w500,
                           fontSize: 13.5,
                           color: theme.secondaryText,
@@ -1811,10 +1801,9 @@ class _TurmaSection extends StatelessWidget {
                   ),
                 );
               }
-              final List<ListaTurmasStruct> list = (snapshot
-                          .data!.jsonBody as List<dynamic>)
-                      .map<ListaTurmasStruct?>(
-                          ListaTurmasStruct.maybeFromMap)
+              final List<ListaTurmasStruct> list =
+                  (snapshot.data!.jsonBody as List<dynamic>)
+                      .map<ListaTurmasStruct?>(ListaTurmasStruct.maybeFromMap)
                       .where((e) => e != null)
                       .cast<ListaTurmasStruct>()
                       .toList();
@@ -1827,8 +1816,7 @@ class _TurmaSection extends StatelessWidget {
                               model.dropDownValue1 ??= '0'),
                       options:
                           List<String>.from(list.map((e) => e.id).toList()),
-                      optionLabels:
-                          list.map((e) => e.nomeDaTurma).toList(),
+                      optionLabels: list.map((e) => e.nomeDaTurma).toList(),
                       onChanged: (val) => model.dropDownValue1 = val,
                       width: double.infinity,
                       height: 48.0,
@@ -1921,8 +1909,8 @@ class _AulaExperimentalSection extends StatelessWidget {
               borderColor: theme.alternate,
               borderWidth: 1.0,
               borderRadius: 12.0,
-              margin: const EdgeInsetsDirectional.fromSTEB(
-                  14.0, 0.0, 12.0, 0.0),
+              margin:
+                  const EdgeInsetsDirectional.fromSTEB(14.0, 0.0, 12.0, 0.0),
               hidesUnderline: true,
               isOverButton: false,
               isSearchable: false,
@@ -2052,8 +2040,8 @@ class _FinanceiroSection extends StatelessWidget {
         final theme = FlutterFlowTheme.of(context);
         if (!snapshot.hasData) {
           return Container(
-            padding: const EdgeInsets.symmetric(
-                vertical: 14.0, horizontal: 16.0),
+            padding:
+                const EdgeInsets.symmetric(vertical: 14.0, horizontal: 16.0),
             decoration: BoxDecoration(
               color: theme.secondaryBackground,
               borderRadius: BorderRadius.circular(12.0),
@@ -2108,9 +2096,8 @@ class _FinanceiroSection extends StatelessWidget {
             ),
             const SizedBox(height: 18.0),
             _HistoricoCobrancasTable(
-              cobrancas: cobrancas
-                  .where((e) => e.statusPlat != 'Cancelada')
-                  .toList(),
+              cobrancas:
+                  cobrancas.where((e) => e.statusPlat != 'Cancelada').toList(),
               controller: model.paginatedDataTableController,
               onReenviar: onReenviar,
               onCancelar: onCancelar,
@@ -2128,8 +2115,7 @@ class _AsaasObservacao extends StatelessWidget {
     final theme = FlutterFlowTheme.of(context);
     return Container(
       width: double.infinity,
-      padding:
-          const EdgeInsets.symmetric(vertical: 14.0, horizontal: 16.0),
+      padding: const EdgeInsets.symmetric(vertical: 14.0, horizontal: 16.0),
       decoration: BoxDecoration(
         color: theme.warning.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(12.0),
@@ -2141,8 +2127,7 @@ class _AsaasObservacao extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.warning_amber_rounded,
-              color: theme.warning, size: 20.0),
+          Icon(Icons.warning_amber_rounded, color: theme.warning, size: 20.0),
           const SizedBox(width: 10.0),
           Expanded(
             child: Text(
@@ -2179,175 +2164,198 @@ class _CobrancaInicialBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = FlutterFlowTheme.of(context);
-    return Container(
-      padding: const EdgeInsets.all(16.0),
-      decoration: BoxDecoration(
-        color: theme.secondaryBackground,
-        borderRadius: BorderRadius.circular(12.0),
-        border: Border.all(color: theme.alternate, width: 1.0),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Icon(
-                isInicial
-                    ? Icons.send_rounded
-                    : Icons.add_circle_outline_rounded,
-                color: theme.primary,
-                size: 18.0,
-              ),
-              const SizedBox(width: 8.0),
-              Text(
-                isInicial
-                    ? 'Primeira cobrança'
-                    : 'Nova cobrança',
-                style: theme.titleSmall.override(
-                  font: GoogleFonts.interTight(
-                      fontWeight: FontWeight.w800),
-                  fontWeight: FontWeight.w800,
-                  fontSize: 14.0,
-                  color: theme.primaryText,
+    return StatefulBuilder(builder: (context, refresh) {
+      return Container(
+        padding: const EdgeInsets.all(16.0),
+        decoration: BoxDecoration(
+          color: theme.secondaryBackground,
+          borderRadius: BorderRadius.circular(12.0),
+          border: Border.all(color: theme.alternate, width: 1.0),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Icon(
+                  isInicial
+                      ? Icons.send_rounded
+                      : Icons.add_circle_outline_rounded,
+                  color: theme.primary,
+                  size: 18.0,
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8.0),
-          Text(
-            isInicial
-                ? 'Selecione o plano e envie o link para o aluno fazer cadastro, aceitar os Termos e pagar.'
-                : 'Selecione o plano para gerar uma nova cobrança ao aluno.',
-            style: theme.bodySmall.override(
-              font: GoogleFonts.inter(fontWeight: FontWeight.w500),
-              fontWeight: FontWeight.w500,
-              fontSize: 12.5,
-              color: theme.secondaryText,
+                const SizedBox(width: 8.0),
+                Text(
+                  isInicial ? 'Primeira cobrança' : 'Nova cobrança',
+                  style: theme.titleSmall.override(
+                    font: GoogleFonts.interTight(fontWeight: FontWeight.w800),
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14.0,
+                    color: theme.primaryText,
+                  ),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: 14.0),
-          _ResponsiveTwoColumns(
-            isCompact: isCompact,
-            left: _LabeledField(
-              label: 'Plano',
-              child: FutureBuilder<List<PlanosRow>>(
-                future: model.planos(
-                  requestFn: () => PlanosTable().queryRows(queryFn: (q) => q),
-                ),
-                builder: (context, snapshot) {
-                  final list = snapshot.data ?? [];
-                  return FlutterFlowDropDown<String>(
-                    controller: isInicial
-                        ? (model.dropDownPlanoValueController ??=
-                            FormFieldController<String>(
-                                model.dropDownPlanoValue ??= '0'))
-                        : (model.dropDownPlano123ValueController ??=
-                            FormFieldController<String>(
-                                model.dropDownPlano123Value ??= '0')),
-                    options:
-                        List<String>.from(list.map((e) => e.id).toList()),
-                    optionLabels:
-                        list.map((e) => e.nomePlano).withoutNulls.toList(),
-                    onChanged: (val) {
-                      if (isInicial) {
-                        model.dropDownPlanoValue = val;
-                      } else {
-                        model.dropDownPlano123Value = val;
-                      }
-                    },
-                    width: double.infinity,
-                    height: 48.0,
-                    textStyle: _fieldTextStyle(context),
-                    hintText: 'Selecione um plano',
-                    searchHintText: 'Buscar...',
-                    icon: Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      color: theme.secondaryText,
-                      size: 22.0,
-                    ),
-                    fillColor: theme.primaryBackground,
-                    elevation: 2.0,
-                    borderColor: theme.alternate,
-                    borderWidth: 1.0,
-                    borderRadius: 12.0,
-                    margin: const EdgeInsetsDirectional.fromSTEB(
-                        14.0, 0.0, 12.0, 0.0),
-                    hidesUnderline: true,
-                    isOverButton: false,
-                    isSearchable: true,
-                    isMultiSelect: false,
-                  );
-                },
+            const SizedBox(height: 8.0),
+            Text(
+              isInicial
+                  ? 'Selecione o plano e envie o link para o aluno fazer cadastro, aceitar os Termos e pagar.'
+                  : 'Selecione o plano para gerar uma nova cobrança ao aluno.',
+              style: theme.bodySmall.override(
+                font: GoogleFonts.inter(fontWeight: FontWeight.w500),
+                fontWeight: FontWeight.w500,
+                fontSize: 12.5,
+                color: theme.secondaryText,
               ),
             ),
-            right: _LabeledField(
-              label: 'Desconto (opcional)',
-              child: FutureBuilder<List<DescontosRow>>(
-                future: model.descontos(
-                  requestFn: () =>
-                      DescontosTable().queryRows(queryFn: (q) => q),
+            const SizedBox(height: 14.0),
+            _ResponsiveTwoColumns(
+              isCompact: isCompact,
+              left: _LabeledField(
+                label: 'Plano',
+                child: FutureBuilder<List<PlanosRow>>(
+                  future: model.planos(
+                    requestFn: () => PlanosTable().queryRows(queryFn: (q) => q),
+                  ),
+                  builder: (context, snapshot) {
+                    final list = snapshot.data ?? [];
+                    return FlutterFlowDropDown<String>(
+                      controller: isInicial
+                          ? (model.dropDownPlanoValueController ??=
+                              FormFieldController<String>(
+                                  model.dropDownPlanoValue ??= '0'))
+                          : (model.dropDownPlano123ValueController ??=
+                              FormFieldController<String>(
+                                  model.dropDownPlano123Value ??= '0')),
+                      options:
+                          List<String>.from(list.map((e) => e.id).toList()),
+                      optionLabels:
+                          list.map((e) => e.nomePlano).withoutNulls.toList(),
+                      onChanged: (val) {
+                        if (isInicial) {
+                          model.dropDownPlanoValue = val;
+                        } else {
+                          model.dropDownPlano123Value = val;
+                        }
+                        refresh(() {});
+                      },
+                      width: double.infinity,
+                      height: 48.0,
+                      textStyle: _fieldTextStyle(context),
+                      hintText: 'Selecione um plano',
+                      searchHintText: 'Buscar...',
+                      icon: Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: theme.secondaryText,
+                        size: 22.0,
+                      ),
+                      fillColor: theme.primaryBackground,
+                      elevation: 2.0,
+                      borderColor: theme.alternate,
+                      borderWidth: 1.0,
+                      borderRadius: 12.0,
+                      margin: const EdgeInsetsDirectional.fromSTEB(
+                          14.0, 0.0, 12.0, 0.0),
+                      hidesUnderline: true,
+                      isOverButton: false,
+                      isSearchable: true,
+                      isMultiSelect: false,
+                    );
+                  },
                 ),
-                builder: (context, snapshot) {
-                  final list = snapshot.data ?? [];
-                  return FlutterFlowDropDown<int>(
-                    controller: isInicial
-                        ? (model.dropDownDescontoValueController ??=
-                            FormFieldController<int>(
-                                model.dropDownDescontoValue))
-                        : (model.dropDownDesconto123ValueController ??=
-                            FormFieldController<int>(
-                                model.dropDownDesconto123Value)),
-                    options: list.map((e) => e.valorDesconto ?? 0).toList(),
-                    optionLabels: list
-                        .map((e) =>
-                            '${e.nomeDesconto ?? "Desconto"} · ${e.valorDesconto ?? 0}%')
-                        .toList(),
-                    onChanged: (val) {
-                      if (isInicial) {
-                        model.dropDownDescontoValue = val;
-                      } else {
-                        model.dropDownDesconto123Value = val;
-                      }
-                    },
-                    width: double.infinity,
-                    height: 48.0,
-                    textStyle: _fieldTextStyle(context),
-                    hintText: 'Sem desconto',
-                    icon: Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      color: theme.secondaryText,
-                      size: 22.0,
-                    ),
-                    fillColor: theme.primaryBackground,
-                    elevation: 2.0,
-                    borderColor: theme.alternate,
-                    borderWidth: 1.0,
-                    borderRadius: 12.0,
-                    margin: const EdgeInsetsDirectional.fromSTEB(
-                        14.0, 0.0, 12.0, 0.0),
-                    hidesUnderline: true,
-                    isOverButton: false,
-                    isSearchable: false,
-                    isMultiSelect: false,
-                  );
-                },
+              ),
+              right: _LabeledField(
+                label: 'Desconto (opcional)',
+                child: FutureBuilder<List<DescontosRow>>(
+                  future: model.descontos(
+                    requestFn: () =>
+                        DescontosTable().queryRows(queryFn: (q) => q),
+                  ),
+                  builder: (context, snapshot) {
+                    final list = snapshot.data ?? [];
+                    return FlutterFlowDropDown<int>(
+                      controller: isInicial
+                          ? (model.dropDownDescontoValueController ??=
+                              FormFieldController<int>(
+                                  model.dropDownDescontoValue))
+                          : (model.dropDownDesconto123ValueController ??=
+                              FormFieldController<int>(
+                                  model.dropDownDesconto123Value)),
+                      options: list.map((e) => e.valorDesconto ?? 0).toList(),
+                      optionLabels: list
+                          .map((e) =>
+                              '${e.nomeDesconto ?? "Desconto"} · ${e.valorDesconto ?? 0}%')
+                          .toList(),
+                      onChanged: (val) {
+                        if (isInicial) {
+                          model.dropDownDescontoValue = val;
+                        } else {
+                          model.dropDownDesconto123Value = val;
+                        }
+                        refresh(() {});
+                      },
+                      width: double.infinity,
+                      height: 48.0,
+                      textStyle: _fieldTextStyle(context),
+                      hintText: 'Sem desconto',
+                      icon: Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: theme.secondaryText,
+                        size: 22.0,
+                      ),
+                      fillColor: theme.primaryBackground,
+                      elevation: 2.0,
+                      borderColor: theme.alternate,
+                      borderWidth: 1.0,
+                      borderRadius: 12.0,
+                      margin: const EdgeInsetsDirectional.fromSTEB(
+                          14.0, 0.0, 12.0, 0.0),
+                      hidesUnderline: true,
+                      isOverButton: false,
+                      isSearchable: false,
+                      isMultiSelect: false,
+                    );
+                  },
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 14.0),
-          _PrimaryActionButton(
-            icon: Icons.send_rounded,
-            label: isInicial
-                ? 'Enviar link de cadastro e cobrança'
-                : 'Enviar nova cobrança',
-            loading: sending,
-            onTap: () => onEnviar(),
-          ),
-        ],
-      ),
-    );
+            const SizedBox(height: 14.0),
+            FutureBuilder<List<PlanosRow>>(
+              future: model.planos(
+                  requestFn: () => PlanosTable().queryRows(queryFn: (q) => q)),
+              builder: (context, snapshot) {
+                final selected = isInicial
+                    ? model.dropDownPlanoValue
+                    : model.dropDownPlano123Value;
+                final plan =
+                    snapshot.data?.where((p) => p.id == selected).firstOrNull;
+                if (plan == null) return const SizedBox.shrink();
+                final discount = isInicial
+                    ? model.dropDownDescontoValue
+                    : model.dropDownDesconto123Value;
+                final total = _discountedPrice(plan.precoPlano, discount);
+                return Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: Text(
+                      'Total com desconto (${discount ?? 0}%): ${formatNumber(total, formatType: FormatType.decimal, decimalType: DecimalType.commaDecimal, currency: 'R\$ ')}',
+                      style: theme.titleSmall,
+                    ));
+              },
+            ),
+            _PrimaryActionButton(
+              icon: Icons.send_rounded,
+              label: isInicial
+                  ? 'Enviar link de cadastro e cobrança'
+                  : 'Enviar nova cobrança',
+              loading: sending,
+              onTap: () => onEnviar(),
+            ),
+          ],
+        ),
+      );
+    });
   }
 }
 
@@ -2524,8 +2532,7 @@ class _StatusCell extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12.0),
       child: Container(
-        padding:
-            const EdgeInsets.symmetric(horizontal: 10.0, vertical: 5.0),
+        padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 5.0),
         decoration: BoxDecoration(
           color: functions.cobrancaStatusColorBg(item.statusCobranca),
           borderRadius: BorderRadius.circular(999.0),
@@ -2637,8 +2644,7 @@ class _MiniButtonState extends State<_MiniButton> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
           curve: Curves.easeOut,
-          padding:
-              const EdgeInsets.symmetric(horizontal: 10.0, vertical: 7.0),
+          padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 7.0),
           decoration: BoxDecoration(
             color: _hovered
                 ? accent.withValues(alpha: 0.16)
@@ -2702,8 +2708,7 @@ class _PrimaryActionButtonState extends State<_PrimaryActionButton> {
     final disabled = widget.loading;
     final scale = _pressed ? 0.98 : 1.0;
     return MouseRegion(
-      cursor:
-          disabled ? SystemMouseCursors.basic : SystemMouseCursors.click,
+      cursor: disabled ? SystemMouseCursors.basic : SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() {
         _hovered = false;
@@ -2831,8 +2836,7 @@ class _SecondaryButtonState extends State<_SecondaryButton> {
                 Text(
                   widget.label,
                   style: theme.titleSmall.override(
-                    font:
-                        GoogleFonts.interTight(fontWeight: FontWeight.w700),
+                    font: GoogleFonts.interTight(fontWeight: FontWeight.w700),
                     fontWeight: FontWeight.w700,
                     fontSize: 12.5,
                     letterSpacing: 0.2,
@@ -2868,8 +2872,7 @@ class _SaveButtonState extends State<_SaveButton> {
     final disabled = widget.loading;
     final scale = _pressed ? 0.98 : 1.0;
     return MouseRegion(
-      cursor:
-          disabled ? SystemMouseCursors.basic : SystemMouseCursors.click,
+      cursor: disabled ? SystemMouseCursors.basic : SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() {
         _hovered = false;

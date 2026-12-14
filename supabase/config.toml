@@ -24,3 +24,6 @@ verify_jwt = false
 [functions.enrollment-access]
 # Validates a scoped, expiring checkout capability inside the handler.
 verify_jwt = false
+
+[functions.invoice-email-status]
+verify_jwt = false

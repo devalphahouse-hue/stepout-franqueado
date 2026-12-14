@@ -1,3 +1,4 @@
+import '/backend/supabase/supabase.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_widgets.dart';
@@ -23,6 +24,27 @@ class CobrancaCriadaWidget extends StatefulWidget {
 
 class _CobrancaCriadaWidgetState extends State<CobrancaCriadaWidget> {
   late CobrancaCriadaModel _model;
+  String _emailMessage = 'Verificando o envio por e-mail...';
+  Future<void> _checkEmail() async {
+    try {
+      final response = await SupaFlow.client.functions.invoke(
+          'invoice-email-status',
+          body: {'invoice_id': widget.idCobranca});
+      final data = response.data as Map;
+      final recipient = data['recipient'] as String?;
+      final status = data['status'];
+      if (!mounted) return;
+      setState(() => _emailMessage = status == 'sent'
+          ? 'O link de cobrança foi enviado para $recipient. Confira também o spam.'
+          : (status == 'pending' || status == 'processing')
+              ? 'O link de cobrança aguarda envio para $recipient.'
+              : 'O envio por e-mail não foi concluído. Você pode copiar o link abaixo.');
+    } catch (_) {
+      if (mounted)
+        setState(() => _emailMessage =
+            'Não foi possível confirmar o envio por e-mail. Você pode copiar o link abaixo.');
+    }
+  }
 
   @override
   void setState(VoidCallback callback) {
@@ -39,6 +61,7 @@ class _CobrancaCriadaWidgetState extends State<CobrancaCriadaWidget> {
         text:
             'https://aluno.stepout.com.br/cobranca?idcobranca=${widget!.idCobranca}');
     _model.textFieldFocusNode ??= FocusNode();
+    _checkEmail();
 
     WidgetsBinding.instance.addPostFrameCallback((_) => safeSetState(() {}));
   }
@@ -74,10 +97,23 @@ class _CobrancaCriadaWidgetState extends State<CobrancaCriadaWidget> {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: Text(_emailMessage, textAlign: TextAlign.center)),
+                TextButton(
+                    onPressed: _checkEmail,
+                    child: const Text('Atualizar status do envio')),
+                Padding(
                   padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 24.0),
                   child: Column(
                     mainAxisSize: MainAxisSize.max,
                     children: [
+                      Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child:
+                              Text(_emailMessage, textAlign: TextAlign.center)),
+                      TextButton(
+                          onPressed: _checkEmail,
+                          child: const Text('Atualizar status do envio')),
                       Align(
                         alignment: AlignmentDirectional(0.0, 0.0),
                         child: Text(

@@ -9,3 +9,18 @@ verify_jwt = true
 
 [functions.create-franchise-collaborator]
 verify_jwt = false
+
+[functions.purchase-email-worker]
+# Scheduler/internal worker secret is checked inside the handler.
+verify_jwt = false
+
+[functions.purchase-access]
+# Validates the user's access token against Auth inside the handler.
+verify_jwt = false
+
+[functions.invoice-email-worker]
+verify_jwt = false
+
+[functions.enrollment-access]
+# Validates a scoped, expiring checkout capability inside the handler.
+verify_jwt = false

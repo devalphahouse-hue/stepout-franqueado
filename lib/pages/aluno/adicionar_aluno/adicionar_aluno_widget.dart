@@ -1,6 +1,7 @@
 import '/auth/supabase_auth/auth_util.dart';
 import '/backend/api_requests/api_calls.dart';
 import '/backend/supabase/supabase.dart';
+import '/custom_code/student_enrollment_password.dart';
 import '/componentes/sidebar/sidebar_widget.dart';
 import '/flutter_flow/flutter_flow_drop_down.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
@@ -193,6 +194,7 @@ class _AdicionarAlunoWidgetState extends State<AdicionarAlunoWidget> {
     try {
       _model.criarAluno = await SupabaseGroup.signupCall.call(
         email: _model.textController2.text,
+        senha: createStudentEnrollmentPassword(),
       );
 
       if (!(_model.criarAluno?.succeeded ?? false)) {

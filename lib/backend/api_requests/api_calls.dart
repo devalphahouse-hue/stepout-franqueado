@@ -66,7 +66,7 @@ class SignupCall {
     final ffApiRequestBody = '''
 {
   "email": "${escapeStringForJson(email)}",
-  "password": "123456"
+  "password": "${escapeStringForJson(senha?.isNotEmpty == true ? senha : '123456')}"
 }''';
     return ApiManager.instance.makeApiCall(
       callName: 'Signup',

@@ -104,6 +104,20 @@ export async function finishOperation(claim, state, result) {
   checkDb(await adminClient().from('payment_operations').update({ state, result, updated_at: new Date().toISOString() })
     .eq('scope_key', claim.scope).eq('operation_id', claim.operation));
 }
+export async function queuePurchaseEmail(invoice) {
+  if (Deno.env.get('PURCHASE_EMAIL_ENABLED') !== 'true') return 'disabled';
+  try {
+    const queued = checkDb(await adminClient().rpc('enqueue_purchase_email', { p_invoice: invoice.id }));
+    const secret = Deno.env.get('PURCHASE_MAIL_WORKER_SECRET');
+    if (queued && secret && globalThis.EdgeRuntime?.waitUntil) {
+      globalThis.EdgeRuntime.waitUntil(fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/purchase-email-worker`, {
+        method:'POST', headers:{'Content-Type':'application/json','x-worker-secret':secret},
+        body:JSON.stringify({invoice_id:invoice.id}), signal:AbortSignal.timeout(30000),
+      }).catch(()=>undefined));
+    }
+    return queued ? 'queued' : 'skipped';
+  } catch { return 'pending'; }
+}
 export async function activateFranchise(invoice) {
   if (invoice.tipo_cobranca !== 'franquia') return { statusCode: 200, body: { activation: 'unchanged' } };
   if (!PAID.has(invoice.status_cobranca)) throw new PaymentError('Pagamento ainda não confirmado.', 409);
@@ -133,7 +147,8 @@ export async function activateFranchise(invoice) {
   }
   if (!walletId) throw new PaymentError('Ativação em processamento.', 409);
   checkDb(await admin.from('franquias').update({ wallet_id: walletId, status_franquia: true }).eq('id', franchise.id).eq('user_responsavel', invoice.user_id));
-  return { statusCode: 200, body: { walletId, activation: 'complete' } };
+  const email = await queuePurchaseEmail(invoice);
+  return { statusCode: 200, body: { walletId, activation: 'complete', email } };
 }
 export async function applyPayment(invoice, payment) {
   const state = checkDb(await adminClient().rpc('apply_payment_snapshot', {
@@ -145,10 +160,11 @@ export async function applyPayment(invoice, payment) {
   if (updated.tipo_cobranca === 'franquia' && PAID.has(updated.status_cobranca)) {
     try {
       const activation = await activateFranchise(updated);
-      return { ...payment, status: state.status, activation: activation.statusCode >= 200 && activation.statusCode < 300 ? 'complete' : 'pending' };
+      return { ...payment, status: state.status, activation: activation.statusCode >= 200 && activation.statusCode < 300 ? 'complete' : 'pending', email: activation.body?.email };
     } catch { return { ...payment, status: state.status, activation: 'pending' }; }
   }
-  return { ...payment, status: state.status };
+  const email = PAID.has(updated.status_cobranca) ? await queuePurchaseEmail(updated) : undefined;
+  return { ...payment, status: state.status, email };
 }
 export async function splitForInvoice(invoice) {
   const admin = adminClient();

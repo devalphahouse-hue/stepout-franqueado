@@ -27,6 +27,7 @@ Deno.serve(async (req) => {
     }
     const applied = await applyPayment(invoice, payment);
     if (applied.activation === 'pending') return new Response('activation pending; payment recorded', { status: 503 });
+    if (applied.email === 'pending') return new Response('email queue pending; payment recorded', { status: 503 });
     console.log(JSON.stringify({ tag: 'WEBHOOK_PROCESSED', invoice: invoice.id, payment: payment.id, status: applied.status }));
     return new Response('ok', { status: 200 });
   } catch {

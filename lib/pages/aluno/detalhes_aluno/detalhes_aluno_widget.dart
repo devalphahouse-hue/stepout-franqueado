@@ -2223,8 +2223,7 @@ class _FinanceiroSection extends StatelessWidget {
             ),
             const SizedBox(height: 18.0),
             _HistoricoCobrancasTable(
-              cobrancas:
-                  cobrancas.where((e) => e.statusPlat != 'Cancelada').toList(),
+              cobrancas: cobrancas,
               controller: model.paginatedDataTableController,
               onReenviar: onReenviar,
               onCancelar: onCancelar,
@@ -2496,7 +2495,7 @@ class _CobrancaInicialBlock extends StatelessWidget {
   }
 }
 
-class _HistoricoCobrancasTable extends StatelessWidget {
+class _HistoricoCobrancasTable extends StatefulWidget {
   const _HistoricoCobrancasTable({
     required this.cobrancas,
     required this.controller,
@@ -2510,8 +2509,33 @@ class _HistoricoCobrancasTable extends StatelessWidget {
   final Future<void> Function(CobrancasRow cobranca) onCancelar;
 
   @override
+  State<_HistoricoCobrancasTable> createState() =>
+      _HistoricoCobrancasTableState();
+}
+
+class _HistoricoCobrancasTableState extends State<_HistoricoCobrancasTable> {
+  String _filter = 'Todos';
+  FlutterFlowDataTableController<CobrancasRow> _controller =
+      FlutterFlowDataTableController<CobrancasRow>();
+  List<CobrancasRow> get cobrancas => widget.cobrancas;
+  FlutterFlowDataTableController<CobrancasRow> get controller => _controller;
+  Future<void> Function(String?) get onReenviar => widget.onReenviar;
+  Future<void> Function(CobrancasRow) get onCancelar => widget.onCancelar;
+  bool _matches(CobrancasRow row, String filter) {
+    final cancelled = row.statusPlat == 'Cancelada' ||
+        functions.cobrancaStatusLabel(row.statusCobranca) == 'Cancelada';
+    final paid = !cancelled &&
+        functions.cobrancaStatusLabel(row.statusCobranca) == 'Paga';
+    return filter == 'Todos' ||
+        (filter == 'Cancelados' && cancelled) ||
+        (filter == 'Pagos' && paid) ||
+        (filter == 'Pendentes' && !cancelled && !paid);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = FlutterFlowTheme.of(context);
+    final visible = cobrancas.where((row) => _matches(row, _filter)).toList();
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2529,6 +2553,30 @@ class _HistoricoCobrancasTable extends StatelessWidget {
             ),
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: ['Todos', 'Pendentes', 'Pagos', 'Cancelados']
+                  .map((filter) => ChoiceChip(
+                        label: Text(
+                            '$filter (${cobrancas.where((row) => _matches(row, filter)).length})'),
+                        selected: _filter == filter,
+                        selectedColor: theme.primary.withValues(alpha: 0.12),
+                        labelStyle: theme.bodySmall.copyWith(
+                            color: _filter == filter
+                                ? theme.primary
+                                : theme.secondaryText,
+                            fontWeight: FontWeight.w600),
+                        onSelected: (_) => setState(() {
+                          _filter = filter;
+                          _controller =
+                              FlutterFlowDataTableController<CobrancasRow>();
+                        }),
+                      ))
+                  .toList()),
+        ),
         Container(
           height: 320.0,
           decoration: BoxDecoration(
@@ -2537,10 +2585,10 @@ class _HistoricoCobrancasTable extends StatelessWidget {
             border: Border.all(color: theme.alternate, width: 1.0),
           ),
           clipBehavior: Clip.antiAlias,
-          child: cobrancas.isEmpty
+          child: visible.isEmpty
               ? Center(
                   child: Text(
-                    'Nenhuma cobrança ativa.',
+                    'Nenhuma cobrança neste filtro.',
                     style: theme.bodyMedium.override(
                       font: GoogleFonts.inter(fontWeight: FontWeight.w500),
                       fontWeight: FontWeight.w500,
@@ -2551,7 +2599,7 @@ class _HistoricoCobrancasTable extends StatelessWidget {
                 )
               : FlutterFlowDataTable<CobrancasRow>(
                   controller: controller,
-                  data: cobrancas,
+                  data: visible,
                   columnsBuilder: (onSortChanged) => [
                     DataColumn2(
                       label: _ColLabel(theme: theme, text: 'Valor'),
@@ -2663,15 +2711,17 @@ class _StatusCell extends StatelessWidget {
   final CobrancasRow item;
   @override
   Widget build(BuildContext context) {
-    final label = functions.cobrancaStatusLabel(item.statusCobranca);
+    final statusCode =
+        item.statusPlat == 'Cancelada' ? 'CANCELLED' : item.statusCobranca;
+    final label = functions.cobrancaStatusLabel(statusCode);
     final status = label == 'Paga' ? 'Pago' : label;
-    final color = functions.cobrancaStatusColorFg(item.statusCobranca);
+    final color = functions.cobrancaStatusColorFg(statusCode);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12.0),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 5.0),
         decoration: BoxDecoration(
-          color: functions.cobrancaStatusColorBg(item.statusCobranca),
+          color: functions.cobrancaStatusColorBg(statusCode),
           borderRadius: BorderRadius.circular(999.0),
         ),
         child: Text(

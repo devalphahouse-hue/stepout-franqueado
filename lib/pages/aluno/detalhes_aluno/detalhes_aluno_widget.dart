@@ -579,20 +579,136 @@ class _DetalhesAlunoWidgetState extends State<DetalhesAlunoWidget> {
           context: context,
           builder: (alertDialogContext) {
             return WebViewAware(
-              child: AlertDialog(
-                title: const Text('Cancelar essa cobrança?'),
-                content: const Text(
-                    'A cobrança não poderá ser paga depois do cancelamento.'),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(alertDialogContext, false),
-                    child: const Text('Manter'),
+              child: Dialog(
+                backgroundColor: theme.primaryBackground,
+                surfaceTintColor: Colors.transparent,
+                insetPadding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(24)),
+                clipBehavior: Clip.antiAlias,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: SingleChildScrollView(
+                    child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.fromLTRB(24, 16, 12, 16),
+                            color: theme.primary,
+                            child: Row(children: [
+                              const Expanded(
+                                  child: Text('STEP OUT',
+                                      style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: 2))),
+                              IconButton(
+                                  tooltip: 'Fechar',
+                                  onPressed: () =>
+                                      Navigator.pop(alertDialogContext, false),
+                                  icon: const Icon(Icons.close_rounded,
+                                      color: Colors.white)),
+                            ]),
+                          ),
+                          Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: Container(
+                                            padding: const EdgeInsets.all(14),
+                                            decoration: BoxDecoration(
+                                                color: theme.error
+                                                    .withValues(alpha: 0.08),
+                                                borderRadius:
+                                                    BorderRadius.circular(16)),
+                                            child: Icon(
+                                                Icons.receipt_long_outlined,
+                                                size: 30,
+                                                color: theme.error))),
+                                    const SizedBox(height: 20),
+                                    Text('Cancelar esta cobrança?',
+                                        style: theme.headlineSmall.copyWith(
+                                            fontWeight: FontWeight.w700)),
+                                    const SizedBox(height: 12),
+                                    Text(
+                                        'Após o cancelamento, o aluno não poderá pagar por este link.',
+                                        style: theme.bodyMedium.copyWith(
+                                            color: theme.secondaryText,
+                                            height: 1.5)),
+                                    const SizedBox(height: 18),
+                                    Container(
+                                        padding: const EdgeInsets.all(14),
+                                        decoration: BoxDecoration(
+                                            color: theme.secondaryBackground,
+                                            borderRadius:
+                                                BorderRadius.circular(12)),
+                                        child: Row(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Icon(Icons.info_outline_rounded,
+                                                  size: 18,
+                                                  color: theme.primary),
+                                              const SizedBox(width: 10),
+                                              Expanded(
+                                                  child: Text(
+                                                      'Para cobrar novamente, será necessário gerar uma nova cobrança.',
+                                                      style: theme.bodySmall
+                                                          .copyWith(
+                                                              color: theme
+                                                                  .secondaryText,
+                                                              height: 1.5)))
+                                            ])),
+                                    const SizedBox(height: 24),
+                                    SizedBox(
+                                        height: 48,
+                                        child: FilledButton.icon(
+                                            style: FilledButton.styleFrom(
+                                                backgroundColor: theme.error,
+                                                foregroundColor: Colors.white,
+                                                shape: RoundedRectangleBorder(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            12))),
+                                            onPressed: () => Navigator.pop(
+                                                alertDialogContext, true),
+                                            icon: const Icon(
+                                                Icons.cancel_outlined,
+                                                size: 18),
+                                            label: const Text(
+                                                'Cancelar cobrança',
+                                                style: TextStyle(
+                                                    fontWeight:
+                                                        FontWeight.w700)))),
+                                    const SizedBox(height: 10),
+                                    SizedBox(
+                                        height: 48,
+                                        child: OutlinedButton(
+                                            style: OutlinedButton.styleFrom(
+                                                foregroundColor: theme.primary,
+                                                side: BorderSide(
+                                                    color: theme.alternate),
+                                                shape: RoundedRectangleBorder(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            12))),
+                                            onPressed: () => Navigator.pop(
+                                                alertDialogContext, false),
+                                            child: const Text('Manter cobrança',
+                                                style: TextStyle(
+                                                    fontWeight:
+                                                        FontWeight.w600)))),
+                                  ])),
+                        ]),
                   ),
-                  TextButton(
-                    onPressed: () => Navigator.pop(alertDialogContext, true),
-                    child: const Text('Cancelar cobrança'),
-                  ),
-                ],
+                ),
               ),
             );
           },

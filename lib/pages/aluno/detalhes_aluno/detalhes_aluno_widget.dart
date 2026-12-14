@@ -551,7 +551,8 @@ class _DetalhesAlunoWidgetState extends State<DetalhesAlunoWidget> {
       builder: (dialogContext) {
         return Dialog(
           elevation: 0,
-          insetPadding: EdgeInsets.zero,
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
           backgroundColor: Colors.transparent,
           alignment:
               AlignmentDirectional.center.resolve(Directionality.of(context)),
@@ -562,8 +563,7 @@ class _DetalhesAlunoWidgetState extends State<DetalhesAlunoWidget> {
                 FocusManager.instance.primaryFocus?.unfocus();
               },
               child: SizedBox(
-                height: 450.0,
-                width: 450.0,
+                width: 480.0,
                 child: CobrancaCriadaWidget(idCobranca: idCobranca),
               ),
             ),

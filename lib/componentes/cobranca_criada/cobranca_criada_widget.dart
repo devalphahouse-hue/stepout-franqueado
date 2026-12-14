@@ -1,292 +1,222 @@
+import 'dart:async';
 import '/backend/supabase/supabase.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
-import '/flutter_flow/flutter_flow_util.dart';
-import '/flutter_flow/flutter_flow_widgets.dart';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:provider/provider.dart';
-import 'cobranca_criada_model.dart';
 export 'cobranca_criada_model.dart';
 
 class CobrancaCriadaWidget extends StatefulWidget {
-  const CobrancaCriadaWidget({
-    super.key,
-    required this.idCobranca,
-  });
-
+  const CobrancaCriadaWidget({super.key, required this.idCobranca});
   final String? idCobranca;
-
   @override
   State<CobrancaCriadaWidget> createState() => _CobrancaCriadaWidgetState();
 }
 
 class _CobrancaCriadaWidgetState extends State<CobrancaCriadaWidget> {
-  late CobrancaCriadaModel _model;
-  String _emailMessage = 'Verificando o envio por e-mail...';
+  Timer? _timer;
+  bool _checking = false;
+  bool _copied = false;
+  String _status = 'loading';
+  String? _recipient;
+  String get _link => Uri.https('aluno.stepout.com.br', '/cobranca',
+      {'idcobranca': widget.idCobranca ?? ''}).toString();
+
+  @override
+  void initState() {
+    super.initState();
+    _checkEmail();
+    _timer = Timer.periodic(const Duration(seconds: 5), (_) => _checkEmail());
+  }
+
   Future<void> _checkEmail() async {
+    if (_checking) return;
+    _checking = true;
     try {
       final response = await SupaFlow.client.functions.invoke(
           'invoice-email-status',
           body: {'invoice_id': widget.idCobranca});
       final data = response.data as Map;
-      final recipient = data['recipient'] as String?;
-      final status = data['status'];
       if (!mounted) return;
-      setState(() => _emailMessage = status == 'sent'
-          ? 'O link de cobrança foi enviado para $recipient. Confira também o spam.'
-          : (status == 'pending' || status == 'processing')
-              ? 'O link de cobrança aguarda envio para $recipient.'
-              : 'O envio por e-mail não foi concluído. Você pode copiar o link abaixo.');
+      setState(() {
+        _status = data['status'] as String? ?? 'unknown';
+        _recipient = data['recipient'] as String?;
+      });
+      if (_status == 'sent' || _status == 'cancelled' || _status == 'review') {
+        _timer?.cancel();
+      }
     } catch (_) {
-      if (mounted)
-        setState(() => _emailMessage =
-            'Não foi possível confirmar o envio por e-mail. Você pode copiar o link abaixo.');
+      if (mounted) setState(() => _status = 'unknown');
+    } finally {
+      _checking = false;
     }
   }
 
   @override
-  void setState(VoidCallback callback) {
-    super.setState(callback);
-    _model.onUpdate();
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _model = createModel(context, () => CobrancaCriadaModel());
-
-    _model.textController ??= TextEditingController(
-        text:
-            'https://aluno.stepout.com.br/cobranca?idcobranca=${widget!.idCobranca}');
-    _model.textFieldFocusNode ??= FocusNode();
-    _checkEmail();
-
-    WidgetsBinding.instance.addPostFrameCallback((_) => safeSetState(() {}));
-  }
-
-  @override
   void dispose() {
-    _model.maybeDispose();
-
+    _timer?.cancel();
     super.dispose();
+  }
+
+  Future<void> _copyLink() async {
+    await Clipboard.setData(ClipboardData(text: _link));
+    if (!mounted) return;
+    setState(() => _copied = true);
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = FlutterFlowTheme.of(context);
+    final sent = _status == 'sent';
+    final pending = ['loading', 'pending', 'processing'].contains(_status);
+    final color = sent
+        ? theme.primary
+        : pending
+            ? const Color(0xFF9A6500)
+            : theme.error;
+    final title = sent
+        ? 'E-mail enviado'
+        : pending
+            ? 'Envio automático em andamento'
+            : 'Envio ainda não confirmado';
+    final description = sent
+        ? 'O link de cobrança foi enviado para o e-mail abaixo. Oriente o aluno a conferir também o spam.'
+        : pending
+            ? 'A cobrança foi criada. O link será enviado automaticamente, sem precisar fazer mais nada.'
+            : 'Não foi possível confirmar o envio. O link continua disponível para compartilhamento.';
     return Material(
-      color: Colors.transparent,
-      elevation: 2.0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20.0),
-      ),
-      child: Container(
-        width: MediaQuery.sizeOf(context).width * 0.55,
-        decoration: BoxDecoration(
-          color: FlutterFlowTheme.of(context).primaryBackground,
-          borderRadius: BorderRadius.circular(20.0),
-        ),
-        child: Align(
-          alignment: AlignmentDirectional(0.0, 0.0),
-          child: Padding(
-            padding: EdgeInsets.all(15.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.max,
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.center,
+      color: theme.primaryBackground,
+      borderRadius: BorderRadius.circular(24),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: SingleChildScrollView(
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    child: Text(_emailMessage, textAlign: TextAlign.center)),
-                TextButton(
-                    onPressed: _checkEmail,
-                    child: const Text('Atualizar status do envio')),
-                Padding(
-                  padding: EdgeInsetsDirectional.fromSTEB(0.0, 0.0, 0.0, 24.0),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.max,
-                    children: [
-                      Padding(
-                          padding: const EdgeInsets.only(bottom: 16),
-                          child:
-                              Text(_emailMessage, textAlign: TextAlign.center)),
-                      TextButton(
-                          onPressed: _checkEmail,
-                          child: const Text('Atualizar status do envio')),
-                      Align(
-                        alignment: AlignmentDirectional(0.0, 0.0),
-                        child: Text(
-                          'Link para compartilhamento',
-                          style:
-                              FlutterFlowTheme.of(context).titleSmall.override(
-                                    font: GoogleFonts.interTight(
-                                      fontWeight: FlutterFlowTheme.of(context)
-                                          .titleSmall
-                                          .fontWeight,
-                                      fontStyle: FlutterFlowTheme.of(context)
-                                          .titleSmall
-                                          .fontStyle,
-                                    ),
-                                    letterSpacing: 0.0,
-                                    fontWeight: FlutterFlowTheme.of(context)
-                                        .titleSmall
-                                        .fontWeight,
-                                    fontStyle: FlutterFlowTheme.of(context)
-                                        .titleSmall
-                                        .fontStyle,
-                                  ),
-                        ),
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.max,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 350.0,
-                            child: TextFormField(
-                              controller: _model.textController,
-                              focusNode: _model.textFieldFocusNode,
-                              autofocus: false,
-                              enabled: true,
-                              obscureText: false,
-                              decoration: InputDecoration(
-                                isDense: true,
-                                labelStyle: FlutterFlowTheme.of(context)
-                                    .labelMedium
-                                    .override(
-                                      font: GoogleFonts.inter(
-                                        fontWeight: FlutterFlowTheme.of(context)
-                                            .labelMedium
-                                            .fontWeight,
-                                        fontStyle: FlutterFlowTheme.of(context)
-                                            .labelMedium
-                                            .fontStyle,
-                                      ),
-                                      letterSpacing: 0.0,
-                                      fontWeight: FlutterFlowTheme.of(context)
-                                          .labelMedium
-                                          .fontWeight,
-                                      fontStyle: FlutterFlowTheme.of(context)
-                                          .labelMedium
-                                          .fontStyle,
-                                    ),
-                                hintText: 'TextField',
-                                hintStyle: FlutterFlowTheme.of(context)
-                                    .labelMedium
-                                    .override(
-                                      font: GoogleFonts.inter(
-                                        fontWeight: FlutterFlowTheme.of(context)
-                                            .labelMedium
-                                            .fontWeight,
-                                        fontStyle: FlutterFlowTheme.of(context)
-                                            .labelMedium
-                                            .fontStyle,
-                                      ),
-                                      letterSpacing: 0.0,
-                                      fontWeight: FlutterFlowTheme.of(context)
-                                          .labelMedium
-                                          .fontWeight,
-                                      fontStyle: FlutterFlowTheme.of(context)
-                                          .labelMedium
-                                          .fontStyle,
-                                    ),
-                                enabledBorder: OutlineInputBorder(
-                                  borderSide: BorderSide(
-                                    color: Color(0x00000000),
-                                    width: 1.0,
-                                  ),
-                                  borderRadius: BorderRadius.circular(8.0),
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderSide: BorderSide(
-                                    color: Color(0x00000000),
-                                    width: 1.0,
-                                  ),
-                                  borderRadius: BorderRadius.circular(8.0),
-                                ),
-                                errorBorder: OutlineInputBorder(
-                                  borderSide: BorderSide(
-                                    color: FlutterFlowTheme.of(context).error,
-                                    width: 1.0,
-                                  ),
-                                  borderRadius: BorderRadius.circular(8.0),
-                                ),
-                                focusedErrorBorder: OutlineInputBorder(
-                                  borderSide: BorderSide(
-                                    color: FlutterFlowTheme.of(context).error,
-                                    width: 1.0,
-                                  ),
-                                  borderRadius: BorderRadius.circular(8.0),
-                                ),
-                                filled: true,
-                                fillColor: FlutterFlowTheme.of(context)
-                                    .secondaryBackground,
-                              ),
-                              style: FlutterFlowTheme.of(context)
-                                  .bodyMedium
-                                  .override(
-                                    font: GoogleFonts.inter(
-                                      fontWeight: FlutterFlowTheme.of(context)
-                                          .bodyMedium
-                                          .fontWeight,
-                                      fontStyle: FlutterFlowTheme.of(context)
-                                          .bodyMedium
-                                          .fontStyle,
-                                    ),
-                                    letterSpacing: 0.0,
-                                    fontWeight: FlutterFlowTheme.of(context)
-                                        .bodyMedium
-                                        .fontWeight,
-                                    fontStyle: FlutterFlowTheme.of(context)
-                                        .bodyMedium
-                                        .fontStyle,
-                                  ),
-                              cursorColor:
-                                  FlutterFlowTheme.of(context).primaryText,
-                              enableInteractiveSelection: true,
-                              validator: _model.textControllerValidator
-                                  .asValidator(context),
-                            ),
-                          ),
-                          InkWell(
-                            splashColor: Colors.transparent,
-                            focusColor: Colors.transparent,
-                            hoverColor: Colors.transparent,
-                            highlightColor: Colors.transparent,
-                            onTap: () async {
-                              await Clipboard.setData(ClipboardData(
-                                  text:
-                                      'https://aluno.stepout.com.br/cobranca?idcobranca=${widget!.idCobranca}'));
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    'Link copiado com sucesso',
-                                    style: TextStyle(
-                                      color: FlutterFlowTheme.of(context)
-                                          .primaryText,
-                                    ),
-                                  ),
-                                  duration: Duration(milliseconds: 4000),
-                                  backgroundColor:
-                                      FlutterFlowTheme.of(context).secondary,
-                                ),
-                              );
-                            },
-                            child: Icon(
-                              Icons.content_copy,
-                              color: FlutterFlowTheme.of(context).primaryText,
-                              size: 24.0,
-                            ),
-                          ),
-                        ].divide(SizedBox(width: 8.0)),
-                      ),
-                    ],
-                  ),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(24, 20, 12, 20),
+                  decoration: BoxDecoration(
+                      color: theme.primary,
+                      border: const Border(
+                          bottom:
+                              BorderSide(color: Color(0xFFF68F05), width: 3))),
+                  child: Row(children: [
+                    const Icon(Icons.mark_email_read_outlined,
+                        color: Colors.white, size: 28),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                          Text('STEP OUT',
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12,
+                                  letterSpacing: 2)),
+                          SizedBox(height: 5),
+                          Text('Cobrança criada',
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 22)),
+                        ])),
+                    IconButton(
+                        tooltip: 'Fechar',
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(Icons.close_rounded,
+                            color: Colors.white)),
+                  ]),
                 ),
-              ].divide(SizedBox(height: 10.0)),
-            ),
-          ),
+                Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(children: [
+                            Icon(
+                                sent
+                                    ? Icons.check_circle_outline_rounded
+                                    : pending
+                                        ? Icons.schedule_rounded
+                                        : Icons.info_outline_rounded,
+                                color: color,
+                                size: 20),
+                            const SizedBox(width: 8),
+                            Expanded(
+                                child: Text(title,
+                                    style: theme.titleSmall.copyWith(
+                                        color: color,
+                                        fontWeight: FontWeight.w700)))
+                          ]),
+                          const SizedBox(height: 12),
+                          Text(description,
+                              style: theme.bodyMedium.copyWith(
+                                  color: theme.secondaryText, height: 1.5)),
+                          if (_recipient != null) ...[
+                            const SizedBox(height: 16),
+                            Container(
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                    color: theme.secondaryBackground,
+                                    borderRadius: BorderRadius.circular(12)),
+                                child: Row(children: [
+                                  Icon(Icons.alternate_email_rounded,
+                                      size: 18, color: theme.primary),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                      child: Text(_recipient!,
+                                          style: theme.bodyMedium.copyWith(
+                                              fontWeight: FontWeight.w600)))
+                                ])),
+                          ],
+                          const SizedBox(height: 24),
+                          Divider(height: 1, color: theme.alternate),
+                          const SizedBox(height: 20),
+                          Text('Compartilhar cobrança',
+                              style: theme.titleSmall
+                                  .copyWith(fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 6),
+                          Text(
+                              'Se preferir, copie o link e envie diretamente ao aluno.',
+                              style: theme.bodySmall.copyWith(
+                                  color: theme.secondaryText, height: 1.5)),
+                          const SizedBox(height: 12),
+                          Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                  border: Border.all(color: theme.alternate),
+                                  borderRadius: BorderRadius.circular(12)),
+                              child: Text(_link,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.bodySmall
+                                      .copyWith(color: theme.secondaryText))),
+                          const SizedBox(height: 16),
+                          SizedBox(
+                              height: 48,
+                              child: FilledButton.icon(
+                                  onPressed: _copyLink,
+                                  style: FilledButton.styleFrom(
+                                      backgroundColor: theme.primary,
+                                      foregroundColor: Colors.white,
+                                      shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(12))),
+                                  icon: Icon(
+                                      _copied
+                                          ? Icons.check_rounded
+                                          : Icons.copy_rounded,
+                                      size: 18),
+                                  label: Text(
+                                      _copied
+                                          ? 'Link copiado!'
+                                          : 'Copiar link da cobrança',
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.w700)))),
+                        ])),
+              ]),
         ),
       ),
     );

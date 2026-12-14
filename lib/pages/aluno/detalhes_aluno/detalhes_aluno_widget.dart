@@ -2283,11 +2283,21 @@ class _CobrancaInicialBlock extends StatelessWidget {
                           : (model.dropDownDesconto123ValueController ??=
                               FormFieldController<int>(
                                   model.dropDownDesconto123Value)),
-                      options: list.map((e) => e.valorDesconto ?? 0).toList(),
-                      optionLabels: list
-                          .map((e) =>
-                              '${e.nomeDesconto ?? "Desconto"} · ${e.valorDesconto ?? 0}%')
-                          .toList(),
+                      options: <int>[
+                        0,
+                        ...list
+                            .map((e) => e.valorDesconto ?? 0)
+                            .where((value) => value > 0)
+                            .toSet(),
+                      ],
+                      optionLabels: <String>[
+                        'Sem desconto',
+                        ...list
+                            .map((e) => e.valorDesconto ?? 0)
+                            .where((value) => value > 0)
+                            .toSet()
+                            .map((value) => '$value%'),
+                      ],
                       onChanged: (val) {
                         if (isInicial) {
                           model.dropDownDescontoValue = val;

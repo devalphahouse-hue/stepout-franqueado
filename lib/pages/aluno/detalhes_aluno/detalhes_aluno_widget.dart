@@ -44,6 +44,8 @@ class DetalhesAlunoWidget extends StatefulWidget {
 }
 
 class _DetalhesAlunoWidgetState extends State<DetalhesAlunoWidget> {
+  int _billingRevision = 0;
+
   late DetalhesAlunoModel _model;
   final scaffoldKey = GlobalKey<ScaffoldState>();
   bool _saving = false;
@@ -744,10 +746,17 @@ class _DetalhesAlunoWidgetState extends State<DetalhesAlunoWidget> {
       },
       matchingRows: (rows) => rows.eqOrNull('id', cobranca.id),
     );
+    _model.clearCobrancaCache();
+    await _model.cobranca(
+      overrideCache: true,
+      requestFn: () => CobrancasTable().queryRows(
+        queryFn: (q) => q.eqOrNull('user_id', widget.idaluno),
+      ),
+    );
     if (!mounted) return;
     safeSetState(() {
-      _model.clearCobrancaCache();
-      _model.requestCompleted2 = false;
+      _billingRevision++;
+      _model.requestCompleted2 = true;
     });
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -928,6 +937,7 @@ class _DetalhesAlunoWidgetState extends State<DetalhesAlunoWidget> {
                                       'Cobranças do aluno e gestão de novos pagamentos.',
                                   icon: Icons.attach_money_rounded,
                                   child: _FinanceiroSection(
+                                    key: ValueKey(_billingRevision),
                                     model: _model,
                                     userId: user.id,
                                     isCompact: isCompact,
@@ -2120,6 +2130,7 @@ class _AulaExperimentalSection extends StatelessWidget {
 
 class _FinanceiroSection extends StatelessWidget {
   const _FinanceiroSection({
+    super.key,
     required this.model,
     required this.userId,
     required this.isCompact,

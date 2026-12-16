@@ -31,6 +31,9 @@ class TurmasRow extends SupabaseDataRow {
   set agendaAulas(List<dynamic>? value) =>
       setListField<dynamic>('agenda_aulas', value);
 
+  String get tipoTurma => getField<String>('tipo_turma') ?? 'recorrente';
+  bool get pontual => tipoTurma == 'pontual';
+
   String get id => getField<String>('id')!;
   set id(String value) => setField<String>('id', value);
 

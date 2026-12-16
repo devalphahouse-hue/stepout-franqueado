@@ -140,11 +140,14 @@ class _DetalhesTurmaWidgetState extends State<DetalhesTurmaWidget> {
         'Alterar o professor de todas as aulas desta turma? Os alunos serão mantidos.',
       );
       if (!confirmed || !mounted) return;
-      final result = await SupaFlow.client.rpc('alterar_professor_turma', params: {
+      final result =
+          await SupaFlow.client.rpc('alterar_professor_turma', params: {
         'p_turma': widget.idTurma,
         'p_professor': professor,
       });
-      if (result is! Map || result['success'] != true || result['scope'] != 'turma') {
+      if (result is! Map ||
+          result['success'] != true ||
+          result['scope'] != 'turma') {
         throw Exception('Troca de professor não confirmada.');
       }
       if (!mounted) return;
@@ -155,7 +158,8 @@ class _DetalhesTurmaWidgetState extends State<DetalhesTurmaWidget> {
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Professor atualizado na turma e em todas as suas aulas.'),
+          content: const Text(
+              'Professor atualizado na turma e em todas as suas aulas.'),
           backgroundColor: FlutterFlowTheme.of(context).primary,
         ),
       );
@@ -293,7 +297,8 @@ class _DetalhesTurmaWidgetState extends State<DetalhesTurmaWidget> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text('Erro ao desvincular o aluno. Tente novamente.'),
+            content:
+                const Text('Erro ao desvincular o aluno. Tente novamente.'),
             backgroundColor: FlutterFlowTheme.of(context).error,
             duration: const Duration(milliseconds: 3000),
           ),
@@ -445,17 +450,26 @@ class _DetalhesTurmaWidgetState extends State<DetalhesTurmaWidget> {
                             theme: theme,
                             icon: Icons.event_available_rounded,
                             chip: 'Agenda',
-                            title: 'Agenda de aulas',
-                            subtitle:
-                                'Os horários recorrentes que geram as aulas desta turma.',
-                            child: _AgendaSection(
-                              theme: theme,
-                              model: _model,
-                              isCompact: isCompact,
-                              turma: turma,
-                              onInserir: () => _inserirAgenda(turma!),
-                              onRemover: (i) => _removerAgenda(turma!, i),
-                            ),
+                            title: turma?.pontual == true
+                                ? 'Turma pontual / Reposição'
+                                : 'Agenda de aulas',
+                            subtitle: turma?.pontual == true
+                                ? 'Esta turma tem uma única aula e não se repete.'
+                                : 'Os horários recorrentes que geram as aulas desta turma.',
+                            child: turma?.pontual == true
+                                ? Text(
+                                    'Data original: ${dateTimeFormat("dd/MM/yyyy", turma?.dataInicio)}. '
+                                    'Para alterar o horário ou a data, use Reagendar na aula. '
+                                    'Concluir o planning não cria outra aula.',
+                                    style: theme.bodyMedium)
+                                : _AgendaSection(
+                                    theme: theme,
+                                    model: _model,
+                                    isCompact: isCompact,
+                                    turma: turma,
+                                    onInserir: () => _inserirAgenda(turma!),
+                                    onRemover: (i) => _removerAgenda(turma!, i),
+                                  ),
                           ),
                           const SizedBox(height: 18.0),
                           _SectionCard(
@@ -743,8 +757,8 @@ class _SectionCard extends StatelessWidget {
               ),
               const SizedBox(width: 12.0),
               Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 10.0, vertical: 4.0),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10.0, vertical: 4.0),
                 decoration: BoxDecoration(
                   color: theme.primary.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(999.0),
@@ -864,8 +878,7 @@ InputDecoration _fieldDecoration(FlutterFlowTheme theme,
   );
 }
 
-TextStyle _fieldTextStyle(FlutterFlowTheme theme) =>
-    theme.bodyMedium.override(
+TextStyle _fieldTextStyle(FlutterFlowTheme theme) => theme.bodyMedium.override(
       font: GoogleFonts.inter(fontWeight: FontWeight.w500),
       fontWeight: FontWeight.w500,
       fontSize: 14.0,
@@ -1091,8 +1104,7 @@ class _ProfessorBlock extends StatelessWidget {
             future: model
                 .profResp(
               requestFn: () => UsersTable().querySingleRow(
-                queryFn: (q) =>
-                    q.eqOrNull('id', turma?.professorResponsavel),
+                queryFn: (q) => q.eqOrNull('id', turma?.professorResponsavel),
               ),
             )
                 .then((res) {
@@ -1128,8 +1140,8 @@ class _ProfessorBlock extends StatelessWidget {
                         Text(
                           'Professor responsável',
                           style: theme.labelSmall.override(
-                            font: GoogleFonts.inter(
-                                fontWeight: FontWeight.w600),
+                            font:
+                                GoogleFonts.inter(fontWeight: FontWeight.w600),
                             fontWeight: FontWeight.w600,
                             fontSize: 11.5,
                             letterSpacing: 0.5,
@@ -1618,8 +1630,8 @@ class _AgendaChipState extends State<_AgendaChip> {
                   shape: BoxShape.circle,
                 ),
                 alignment: Alignment.center,
-                child: Icon(Icons.close_rounded,
-                    color: theme.primary, size: 13.0),
+                child:
+                    Icon(Icons.close_rounded, color: theme.primary, size: 13.0),
               ),
             ),
           ],
@@ -1690,8 +1702,7 @@ class _VincularAlunosSection extends StatelessWidget {
                 }
                 final list = (snap.data!.jsonBody
                         .toList()
-                        .map<ListaAlunosStruct?>(
-                            ListaAlunosStruct.maybeFromMap)
+                        .map<ListaAlunosStruct?>(ListaAlunosStruct.maybeFromMap)
                         .toList() as Iterable<ListaAlunosStruct?>)
                     .withoutNulls
                     .toList();
@@ -1856,10 +1867,8 @@ class _AlunosVinculadosList extends StatelessWidget {
           spacing: 10.0,
           runSpacing: 10.0,
           children: alunos.map((item) {
-            final nome =
-                getJsonField(item, r'$.nome')?.toString() ?? '—';
-            final userId =
-                getJsonField(item, r'$.user_id')?.toString() ?? '';
+            final nome = getJsonField(item, r'$.nome')?.toString() ?? '—';
+            final userId = getJsonField(item, r'$.user_id')?.toString() ?? '';
             return _AlunoChip(
               theme: theme,
               nome: nome,
@@ -1951,8 +1960,8 @@ class _AlunoChipState extends State<_AlunoChip> {
                   shape: BoxShape.circle,
                 ),
                 alignment: Alignment.center,
-                child: Icon(Icons.close_rounded,
-                    color: theme.error, size: 13.0),
+                child:
+                    Icon(Icons.close_rounded, color: theme.error, size: 13.0),
               ),
             ),
           ],
@@ -2049,15 +2058,15 @@ class _AulasSection extends StatelessWidget {
           children: List.generate(list.length, (i) {
             final aula = list[i];
             return Padding(
-              padding: EdgeInsets.only(bottom: i == list.length - 1 ? 0.0 : 8.0),
+              padding:
+                  EdgeInsets.only(bottom: i == list.length - 1 ? 0.0 : 8.0),
               child: _AulaTile(
                 theme: theme,
                 aula: aula,
                 onTap: () => context.pushNamed(
                   DetalhesAulaWidget.routeName,
                   queryParameters: {
-                    'idAula':
-                        serializeParam(aula.id, ParamType.String),
+                    'idAula': serializeParam(aula.id, ParamType.String),
                   }.withoutNulls,
                 ),
               ),
@@ -2121,8 +2130,7 @@ class _AulaTileState extends State<_AulaTile> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           curve: Curves.easeOut,
-          padding:
-              const EdgeInsets.symmetric(horizontal: 14.0, vertical: 12.0),
+          padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 12.0),
           decoration: BoxDecoration(
             color: _hovered
                 ? theme.primary.withValues(alpha: 0.05)
@@ -2143,8 +2151,8 @@ class _AulaTileState extends State<_AulaTile> {
                   borderRadius: BorderRadius.circular(10.0),
                 ),
                 alignment: Alignment.center,
-                child: Icon(Icons.event_rounded,
-                    color: theme.primary, size: 18.0),
+                child:
+                    Icon(Icons.event_rounded, color: theme.primary, size: 18.0),
               ),
               const SizedBox(width: 12.0),
               Expanded(
@@ -2155,8 +2163,8 @@ class _AulaTileState extends State<_AulaTile> {
                     Text(
                       dateLabel,
                       style: theme.titleSmall.override(
-                        font: GoogleFonts.interTight(
-                            fontWeight: FontWeight.w700),
+                        font:
+                            GoogleFonts.interTight(fontWeight: FontWeight.w700),
                         fontWeight: FontWeight.w700,
                         fontSize: 13.5,
                         color: theme.primaryText,
@@ -2178,8 +2186,8 @@ class _AulaTileState extends State<_AulaTile> {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 10.0, vertical: 6.0),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10.0, vertical: 6.0),
                 decoration: BoxDecoration(
                   color: statusColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(999.0),
@@ -2381,8 +2389,8 @@ class _PrimaryActionButtonState extends State<_PrimaryActionButton> {
               borderRadius: BorderRadius.circular(12.0),
               boxShadow: [
                 BoxShadow(
-                  color: theme.primary
-                      .withValues(alpha: _hovered ? 0.30 : 0.18),
+                  color:
+                      theme.primary.withValues(alpha: _hovered ? 0.30 : 0.18),
                   blurRadius: _hovered ? 18.0 : 12.0,
                   offset: const Offset(0, 6),
                 ),
@@ -2435,9 +2443,8 @@ class _SaveButtonState extends State<_SaveButton> {
   Widget build(BuildContext context) {
     final theme = widget.theme;
     return MouseRegion(
-      cursor: widget.loading
-          ? SystemMouseCursors.basic
-          : SystemMouseCursors.click,
+      cursor:
+          widget.loading ? SystemMouseCursors.basic : SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() {
         _hovered = false;

@@ -9,6 +9,7 @@ import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/form_field_controller.dart';
 import '/index.dart';
 import 'package:flutter/material.dart';
+import 'package:uuid/uuid.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
@@ -31,6 +32,8 @@ class _AdicionarTurmaWidgetState extends State<AdicionarTurmaWidget> {
   late AdicionarTurmaModel _model;
   final scaffoldKey = GlobalKey<ScaffoldState>();
   bool _saving = false;
+  bool _pontual = false;
+  final String _creationId = const Uuid().v4();
 
   @override
   void initState() {
@@ -170,8 +173,7 @@ class _AdicionarTurmaWidgetState extends State<AdicionarTurmaWidget> {
       await _showAlert('Selecione um aluno');
       return;
     }
-    final alreadyAdded =
-        FFAppState().ListaAlunos.any((e) => e.userId == id);
+    final alreadyAdded = FFAppState().ListaAlunos.any((e) => e.userId == id);
     if (alreadyAdded) {
       await _showAlert('Esse aluno já está vinculado');
       return;
@@ -230,9 +232,47 @@ class _AdicionarTurmaWidgetState extends State<AdicionarTurmaWidget> {
   Future<void> _salvar() async {
     if (_saving) return;
     if (!_validate()) return;
+    if (_pontual) {
+      final ini = _model.textController3.text.trim();
+      final fim = _model.textController4.text.trim();
+      final validTime = RegExp(r'^([01]\d|2[0-3]):[0-5]\d$');
+      if (!validTime.hasMatch(ini) ||
+          !validTime.hasMatch(fim) ||
+          fim.compareTo(ini) <= 0) {
+        await _showAlert(
+            'Informe horários válidos. O término deve ser após o início.');
+        return;
+      }
+    } else if (FFAppState().AgendasTurma.isEmpty) {
+      await _showAlert('Adicione pelo menos um dia e horário na agenda.');
+      return;
+    }
 
     setState(() => _saving = true);
     try {
+      if (_pontual) {
+        final result =
+            await SupaFlow.client.rpc('criar_turma_pontual', params: {
+          'p_turma_id': _creationId,
+          'p_nome': _model.textController1.text.trim(),
+          'p_data': dateTimeFormat('yyyy-MM-dd', _model.datePicked),
+          'p_modulo': _model.textController2.text.trim(),
+          'p_professor': _model.dropDownValue,
+          'p_franquia': FFAppState().idfranquia,
+          'p_inicio': _model.textController3.text.trim(),
+          'p_fim': _model.textController4.text.trim(),
+          'p_alunos': FFAppState().ListaAlunos.map((e) => e.userId).toList(),
+        });
+        if (result is! Map || result['turma_id'] == null) {
+          throw StateError('Criação da turma não confirmada');
+        }
+        if (!mounted) return;
+        context.pushNamed(DetalhesTurmaWidget.routeName,
+            queryParameters: {
+              'idTurma': serializeParam(result['turma_id'], ParamType.String),
+            }.withoutNulls);
+        return;
+      }
       _model.turmaCriada = await TurmasTable().insert({
         'nome_da_turma': _model.textController1.text,
         'data_inicio': supaSerialize<DateTime>(_model.datePicked),
@@ -344,6 +384,42 @@ class _AdicionarTurmaWidgetState extends State<AdicionarTurmaWidget> {
                           model: _model,
                           isCompact: isCompact,
                           onPickData: _pickDataInicio,
+                          pontual: _pontual,
+                        ),
+                      ),
+                      const SizedBox(height: 18.0),
+                      _SectionCard(
+                        theme: theme,
+                        icon: Icons.repeat_rounded,
+                        chip: 'Frequência',
+                        title: 'Tipo de turma',
+                        subtitle:
+                            'Escolha se as aulas se repetem ou acontecem uma única vez.',
+                        child: Column(
+                          children: [
+                            RadioListTile<bool>(
+                              value: false,
+                              groupValue: _pontual,
+                              activeColor: theme.primary,
+                              title: const Text('Recorrente'),
+                              subtitle: const Text(
+                                  'Segue os dias da semana cadastrados.'),
+                              onChanged: _saving
+                                  ? null
+                                  : (v) => setState(() => _pontual = v!),
+                            ),
+                            RadioListTile<bool>(
+                              value: true,
+                              groupValue: _pontual,
+                              activeColor: theme.primary,
+                              title: const Text('Pontual / Reposição'),
+                              subtitle: const Text(
+                                  'Somente na data escolhida. Não gera a próxima semana.'),
+                              onChanged: _saving
+                                  ? null
+                                  : (v) => setState(() => _pontual = v!),
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: 18.0),
@@ -351,16 +427,41 @@ class _AdicionarTurmaWidgetState extends State<AdicionarTurmaWidget> {
                         theme: theme,
                         icon: Icons.event_available_rounded,
                         chip: 'Agenda',
-                        title: 'Agenda de aulas',
-                        subtitle:
-                            'Adicione os dias e horários recorrentes da turma.',
-                        child: _AgendaSection(
-                          theme: theme,
-                          model: _model,
-                          isCompact: isCompact,
-                          onInserir: _inserirAgenda,
-                          onRemover: _removerAgenda,
-                        ),
+                        title: _pontual
+                            ? 'Data e horário da reposição'
+                            : 'Agenda de aulas',
+                        subtitle: _pontual
+                            ? 'Use a data da aula nos dados acima e informe o horário abaixo.'
+                            : 'Adicione os dias e horários recorrentes da turma.',
+                        child: _pontual
+                            ? _ResponsiveTwoColumns(
+                                isCompact: isCompact,
+                                left: _LabeledField(
+                                  theme: theme,
+                                  label: 'Hora início',
+                                  child: _HoraField(
+                                      theme: theme,
+                                      controller: _model.textController3!,
+                                      focusNode: _model.textFieldFocusNode3,
+                                      mask: _model.textFieldMask3),
+                                ),
+                                right: _LabeledField(
+                                  theme: theme,
+                                  label: 'Hora término',
+                                  child: _HoraField(
+                                      theme: theme,
+                                      controller: _model.textController4!,
+                                      focusNode: _model.textFieldFocusNode4,
+                                      mask: _model.textFieldMask4),
+                                ),
+                              )
+                            : _AgendaSection(
+                                theme: theme,
+                                model: _model,
+                                isCompact: isCompact,
+                                onInserir: _inserirAgenda,
+                                onRemover: _removerAgenda,
+                              ),
                       ),
                       const SizedBox(height: 18.0),
                       _SectionCard(
@@ -585,8 +686,8 @@ class _SectionCard extends StatelessWidget {
               ),
               const SizedBox(width: 12.0),
               Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 10.0, vertical: 4.0),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10.0, vertical: 4.0),
                 decoration: BoxDecoration(
                   color: theme.primary.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(999.0),
@@ -706,8 +807,7 @@ InputDecoration _fieldDecoration(FlutterFlowTheme theme,
   );
 }
 
-TextStyle _fieldTextStyle(FlutterFlowTheme theme) =>
-    theme.bodyMedium.override(
+TextStyle _fieldTextStyle(FlutterFlowTheme theme) => theme.bodyMedium.override(
       font: GoogleFonts.inter(fontWeight: FontWeight.w500),
       fontWeight: FontWeight.w500,
       fontSize: 14.0,
@@ -759,12 +859,14 @@ class _DadosSection extends StatelessWidget {
     required this.model,
     required this.isCompact,
     required this.onPickData,
+    this.pontual = false,
   });
 
   final FlutterFlowTheme theme;
   final AdicionarTurmaModel model;
   final bool isCompact;
   final VoidCallback onPickData;
+  final bool pontual;
 
   @override
   Widget build(BuildContext context) {
@@ -791,7 +893,7 @@ class _DadosSection extends StatelessWidget {
           isCompact: isCompact,
           left: _LabeledField(
             theme: theme,
-            label: 'Data de início',
+            label: pontual ? 'Data da aula (única)' : 'Data de início',
             child: _DateField(
               theme: theme,
               date: model.datePicked,
@@ -1329,8 +1431,8 @@ class _AgendaChipState extends State<_AgendaChip> {
                   shape: BoxShape.circle,
                 ),
                 alignment: Alignment.center,
-                child: Icon(Icons.close_rounded,
-                    color: theme.primary, size: 13.0),
+                child:
+                    Icon(Icons.close_rounded, color: theme.primary, size: 13.0),
               ),
             ),
           ],
@@ -1380,8 +1482,7 @@ class _VincularAlunosSection extends StatelessWidget {
             }
             final list = (snapshot.data!.jsonBody
                     .toList()
-                    .map<ListaAlunosStruct?>(
-                        ListaAlunosStruct.maybeFromMap)
+                    .map<ListaAlunosStruct?>(ListaAlunosStruct.maybeFromMap)
                     .toList() as Iterable<ListaAlunosStruct?>)
                 .withoutNulls
                 .toList();
@@ -1649,8 +1750,8 @@ class _AlunoChipState extends State<_AlunoChip> {
                   shape: BoxShape.circle,
                 ),
                 alignment: Alignment.center,
-                child: Icon(Icons.close_rounded,
-                    color: theme.error, size: 13.0),
+                child:
+                    Icon(Icons.close_rounded, color: theme.error, size: 13.0),
               ),
             ),
           ],
@@ -1780,9 +1881,8 @@ class _SaveButtonState extends State<_SaveButton> {
   Widget build(BuildContext context) {
     final theme = widget.theme;
     return MouseRegion(
-      cursor: widget.loading
-          ? SystemMouseCursors.basic
-          : SystemMouseCursors.click,
+      cursor:
+          widget.loading ? SystemMouseCursors.basic : SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() {
         _hovered = false;
@@ -1808,8 +1908,8 @@ class _SaveButtonState extends State<_SaveButton> {
               borderRadius: BorderRadius.circular(14.0),
               boxShadow: [
                 BoxShadow(
-                  color: theme.primary
-                      .withValues(alpha: _hovered && !widget.loading ? 0.32 : 0.18),
+                  color: theme.primary.withValues(
+                      alpha: _hovered && !widget.loading ? 0.32 : 0.18),
                   blurRadius: _hovered && !widget.loading ? 22.0 : 14.0,
                   offset: const Offset(0, 8),
                 ),

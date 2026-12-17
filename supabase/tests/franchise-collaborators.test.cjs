@@ -39,6 +39,7 @@ before(async () => {
     end$$;
   `);
   await db.exec(fs.readFileSync(path.join(__dirname, '../migrations/20261202122615_franchise_collaborator_access.sql'), 'utf8'));
+  await db.exec(fs.readFileSync(path.join(__dirname, '../migrations/20261217174701_collaborator_access_email.sql'), 'utf8'));
   await db.query('insert into auth.users values($1,$2,$3)', [OWNER, 'owner@example.invalid', {}]);
   await db.query("insert into users(id,role,id_franquia) values($1,'franquia',$2)", [OWNER, FRANCHISE]);
   await db.query("insert into users(id,role,id_franquia) values($1,'aluno',$2)", [STUDENT, FRANCHISE]);
@@ -134,4 +135,50 @@ test('old collaborator JWT stays financially blocked after Auth removal', async 
   await asUser(EMPLOYEE,async () => {
     assert.deepEqual((await db.query('select * from cobrancas')).rows,[]);
   },{app_metadata:{stepout_franchise_access:'colaboradora'}});
+});
+
+test('Legacy collaborator is not emailed or forced to change their current password', async()=>{
+  assert.equal((await db.query('select * from collaborator_email_jobs')).rows.length,0);
+});
+let emailRegistration;
+test('New server-created collaborator queues one email atomically with activation',async()=>{
+  const created=await db.query("select prepare_franchise_collaborator($1,$2,'Equipe nova','new@example.invalid') data",[OWNER,FRANCHISE]);
+  emailRegistration=created.rows[0].data.id;
+  await db.query('insert into auth.users values($1,$2,$3)',[STUDENT,'new@example.invalid',{
+    stepout_franchise_access:'colaboradora',stepout_collaborator_id:emailRegistration,stepout_collaborator_email_version:1,
+  }]);
+  // The fixture student profile must be replaced before finalizing its new role.
+  await db.query('delete from users where id=$1',[STUDENT]);
+  await db.query('select finish_franchise_collaborator($1)',[emailRegistration]);
+  await db.query('select finish_franchise_collaborator($1)',[emailRegistration]);
+  const jobs=(await db.query('select * from collaborator_email_jobs')).rows;
+  assert.equal(jobs.length,1);assert.equal(jobs[0].recipient,'new@example.invalid');
+  assert.equal(jobs[0].password_required,true);assert.equal(jobs[0].status,'pending');
+  assert(!Object.keys(jobs[0]).some(k=>['password','credential','senha'].includes(k)));
+});
+test('Claim locks prevent double sends and expired leases can be retried',async()=>{
+  const a=(await db.query('select * from claim_collaborator_email($1)',[emailRegistration])).rows[0];
+  assert(a.lease_id);assert.equal(a.attempts,1);
+  assert.equal((await db.query('select * from claim_collaborator_email($1)',[emailRegistration])).rows.length,0);
+  await db.exec("update collaborator_email_jobs set lease_until=now()-interval '1 second'");
+  const b=(await db.query('select * from claim_collaborator_email($1)',[emailRegistration])).rows[0];
+  assert.notEqual(a.lease_id,b.lease_id);assert.equal(b.attempts,2);
+});
+test('Mail queue is private and ordinary clients cannot claim or clear first-access requirement',async()=>{
+  await asUser(OWNER,async()=>{
+    await assert.rejects(db.query('select * from collaborator_email_jobs'),/permission denied/);
+    await assert.rejects(db.query('select * from claim_collaborator_email(null)'),/permission denied/);
+    await assert.rejects(db.exec('update collaborator_email_jobs set password_required=false'),/permission denied/);
+  });
+});
+test('Sent mail and changed-password accounts are not claimed again',async()=>{
+  await db.exec("update collaborator_email_jobs set status='sent',lease_until=null");
+  assert.equal((await db.query('select * from claim_collaborator_email(null)')).rows.length,0);
+  await db.exec("update collaborator_email_jobs set status='pending',password_required=false");
+  assert.equal((await db.query('select * from claim_collaborator_email(null)')).rows.length,0);
+});
+test('Ambiguous sends beyond provider idempotency window require review instead of duplicate email',async()=>{
+  await db.exec("update collaborator_email_jobs set status='pending',password_required=true,lease_until=null,first_attempt_at=now()-interval '24 hours'");
+  assert.equal((await db.query('select * from claim_collaborator_email(null)')).rows.length,0);
+  assert.equal((await db.query('select status from collaborator_email_jobs')).rows[0].status,'review');
 });

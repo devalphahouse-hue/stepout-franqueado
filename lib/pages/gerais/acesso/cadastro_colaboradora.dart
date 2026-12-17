@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'dart:convert';
 import '/backend/supabase/supabase.dart';
 import '/flutter_flow/flutter_flow_util.dart';
 import '/flutter_flow/flutter_flow_theme.dart';
@@ -15,17 +14,12 @@ class _CadastroColaboradoraState extends State<CadastroColaboradora> {
   final _form = GlobalKey<FormState>();
   final _nome = TextEditingController();
   final _email = TextEditingController();
-  final _senha = TextEditingController();
-  final _confirmacao = TextEditingController();
-  bool _ocultarSenha = true;
   bool _salvando = false;
 
   @override
   void dispose() {
     _nome.dispose();
     _email.dispose();
-    _senha.dispose();
-    _confirmacao.dispose();
     super.dispose();
   }
 
@@ -41,17 +35,21 @@ class _CadastroColaboradoraState extends State<CadastroColaboradora> {
           'franchise_id': FFAppState().idfranquia,
           'nome': _nome.text.trim(),
           'email': _email.text.trim().toLowerCase(),
-          'password': _senha.text,
         },
       );
       if (response.data is Map && response.data['success'] == true) {
-        mensagem = response.data['existing'] == true
-            ? 'Este e-mail já tem acesso como colaboradora. A senha existente foi mantida.'
-            : 'Colaboradora cadastrada. Ela já pode entrar no Portal do Franqueado.';
+        final destinatario = response.data['recipient'] ?? _email.text.trim();
+        mensagem = response.data['email_status'] == 'sent'
+            ? response.data['existing'] == true
+                ? 'Este acesso já existe. O e-mail de acesso já foi enviado para $destinatario.'
+                : 'Acesso criado. O e-mail com a senha provisória foi enviado para $destinatario.'
+            : response.data['email_status'] == 'existing'
+                ? 'Este e-mail já tem acesso. A senha atual foi mantida; use Esqueci minha senha se necessário.'
+                : response.data['email_status'] == 'review'
+                    ? 'Acesso criado, mas o envio para $destinatario precisa ser verificado pelo suporte.'
+                    : 'Acesso criado. O e-mail para $destinatario está em processamento e será enviado automaticamente.';
         _nome.clear();
         _email.clear();
-        _senha.clear();
-        _confirmacao.clear();
       }
     } on FunctionException catch (error) {
       if (error.details is Map && error.details['error'] is String) {
@@ -104,55 +102,14 @@ class _CadastroColaboradoraState extends State<CadastroColaboradora> {
       maxLength: 254,
       controller: _email,
       keyboardType: TextInputType.emailAddress,
-      textInputAction: TextInputAction.next,
+      textInputAction: TextInputAction.done,
+      onFieldSubmitted: (_) => _validarCadastro(),
       autofillHints: const [AutofillHints.email],
       decoration: decoracao('E-mail de acesso', Icons.mail_outline_rounded),
       validator: (value) =>
           RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch((value ?? '').trim())
               ? null
               : 'Informe um e-mail válido.',
-    );
-    final senha = TextFormField(
-      enabled: !_salvando,
-      controller: _senha,
-      obscureText: _ocultarSenha,
-      enableSuggestions: false,
-      autocorrect: false,
-      textInputAction: TextInputAction.next,
-      decoration:
-          decoracao('Senha inicial', Icons.lock_outline_rounded).copyWith(
-        helperText: 'Use pelo menos 12 caracteres.',
-        suffixIcon: IconButton(
-          tooltip: _ocultarSenha ? 'Mostrar senha' : 'Ocultar senha',
-          onPressed: () => setState(() => _ocultarSenha = !_ocultarSenha),
-          icon: Icon(_ocultarSenha
-              ? Icons.visibility_outlined
-              : Icons.visibility_off_outlined),
-        ),
-      ),
-      validator: (value) {
-        if ((value ?? '').length < 12) {
-          return 'Use pelo menos 12 caracteres.';
-        }
-        if (utf8.encode(value!).length > 72) {
-          return 'Use uma senha de até 72 bytes.';
-        }
-        return null;
-      },
-    );
-    final confirmar = TextFormField(
-      enabled: !_salvando,
-      controller: _confirmacao,
-      obscureText: _ocultarSenha,
-      enableSuggestions: false,
-      autocorrect: false,
-      textInputAction: TextInputAction.done,
-      onFieldSubmitted: (_) => _validarCadastro(),
-      decoration:
-          decoracao('Confirmar senha inicial', Icons.lock_outline_rounded),
-      validator: (value) => (value ?? '').isEmpty || value != _senha.text
-          ? 'As senhas devem ser iguais.'
-          : null,
     );
 
     return Container(
@@ -196,10 +153,6 @@ class _CadastroColaboradoraState extends State<CadastroColaboradora> {
                   nome,
                   const SizedBox(height: 16),
                   email,
-                  const SizedBox(height: 16),
-                  senha,
-                  const SizedBox(height: 16),
-                  confirmar,
                 ]);
               }
               return Column(children: [
@@ -207,12 +160,6 @@ class _CadastroColaboradoraState extends State<CadastroColaboradora> {
                   Expanded(child: nome),
                   const SizedBox(width: 16),
                   Expanded(child: email),
-                ]),
-                const SizedBox(height: 16),
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(child: senha),
-                  const SizedBox(width: 16),
-                  Expanded(child: confirmar),
                 ]),
               ]);
             }),
@@ -249,7 +196,7 @@ class _CadastroColaboradoraState extends State<CadastroColaboradora> {
             ),
             const SizedBox(height: 16),
             Text(
-                'A colaboradora entra pelo mesmo Portal do Franqueado, com o e-mail e a senha cadastrados.',
+                'O sistema enviará automaticamente um e-mail com o link do Portal do Franqueado e uma senha provisória. No primeiro acesso, a colaboradora criará sua própria senha.',
                 style: theme.bodySmall.copyWith(color: theme.secondaryText)),
             const SizedBox(height: 16),
             Align(

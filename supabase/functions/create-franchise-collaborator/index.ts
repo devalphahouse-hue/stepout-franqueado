@@ -1,5 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.108.2';
 
+import { collaboratorPassword, collaboratorEmailConfig, validCollaboratorEmailConfig, deliverCollaboratorEmail } from '../_shared/collaborator-email.ts';
+
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const origins = new Set(['https://franqueado.stepout.com.br', 'https://stepout-franqueado.vercel.app']);
 function headers(req) {
@@ -7,6 +9,7 @@ function headers(req) {
   const allowed = origins.has(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
   return {
     'content-type': 'application/json',
+    'cache-control': 'no-store',
     'vary': 'Origin',
     'access-control-allow-methods': 'POST, OPTIONS',
     'access-control-allow-headers': 'authorization, apikey, content-type, x-client-info',
@@ -24,6 +27,16 @@ function databaseError(req, error) {
   return reply(req, 503, {error: 'Não foi possível concluir o cadastro. Tente novamente em instantes.'});
 }
 
+async function accessReply(req, admin, registrationId, config, existing) {
+  const claim = await admin.rpc('claim_collaborator_email', {p_registration: registrationId});
+  if (claim.error) return reply(req, 503, {error:'O acesso foi criado, mas não foi possível confirmar o envio. Tente novamente.'});
+  const job = claim.data?.[0];
+  if (job) await deliverCollaboratorEmail(admin, job, config);
+  const email = await admin.from('collaborator_email_jobs').select('status,recipient,password_required').eq('registration_id',registrationId).maybeSingle();
+  if (email.error) return reply(req, 503, {error:'Não foi possível confirmar o envio. Tente novamente.'});
+  return reply(req, 200, {success:true,existing,email_status:email.data?.password_required === false ? 'existing' : email.data?.status || 'existing',recipient:email.data?.recipient || null});
+}
+
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return reply(req, 204, null);
   if (req.method !== 'POST') return reply(req, 405, {error: 'Método não permitido.'});
@@ -37,13 +50,13 @@ Deno.serve(async req => {
     const body = await req.json().catch(() => null);
     const nome = typeof body?.nome === 'string' ? body.nome.trim() : '';
     const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
-    const password = typeof body?.password === 'string' ? body.password : '';
     const franchise = typeof body?.franchise_id === 'string' ? body.franchise_id : '';
     if (!uuid.test(franchise) || !nome || nome.length>160 || email.length>254 ||
-        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length<12 ||
-        new TextEncoder().encode(password).length>72) {
-      return reply(req, 400, {error: 'Confira os dados. Use uma senha de pelo menos 12 caracteres e até 72 bytes.'});
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return reply(req, 400, {error: 'Confira o nome e o e-mail informados.'});
     }
+    const config = collaboratorEmailConfig();
+    if (!validCollaboratorEmailConfig(config)) return reply(req, 503, {error:'O envio de acessos está temporariamente indisponível.'});
     const admin = createClient(Deno.env.get('SUPABASE_URL'), Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'),
       {auth: {persistSession: false, autoRefreshToken: false}});
     const prepared = await admin.rpc('prepare_franchise_collaborator', {
@@ -52,28 +65,30 @@ Deno.serve(async req => {
     if (prepared.error) return databaseError(req, prepared.error);
     const registration = prepared.data;
     if (registration.action === 'existing') {
-      return reply(req, 200, {success: true, existing: true});
+      return await accessReply(req, admin, registration.id, config, true);
     }
 
     if (registration.action === 'create') {
       const created = await admin.auth.admin.createUser({
-        email: registration.email, password, email_confirm: true,
+        email: registration.email, password: await collaboratorPassword(config.credentialKey,registration.id), email_confirm: true,
         app_metadata: {
           stepout_franchise_access: 'colaboradora',
           stepout_collaborator_id: registration.id,
+          stepout_collaborator_email_version: 1,
         },
       });
       if (created.error) {
         // An ambiguous provider response may have created Auth already. Only
         // the matching server-generated registration marker can be finalized.
         const recovered = await admin.rpc('finish_franchise_collaborator', {p_registration: registration.id});
-        if (!recovered.error && recovered.data?.success) return reply(req, 200, {success: true, existing: true});
+        if (!recovered.error && recovered.data?.success) return await accessReply(req, admin, registration.id, config, true);
         return reply(req, 503, {error: 'Cadastro ainda não concluído. Aguarde alguns instantes e tente novamente.'});
       }
     }
     const finalized = await admin.rpc('finish_franchise_collaborator', {p_registration: registration.id});
     if (finalized.error) return databaseError(req, finalized.error);
-    return reply(req, 200, {success: finalized.data?.success === true, existing: registration.action === 'finalize'});
+    if (!finalized.data?.success) return reply(req,503,{error:'Não foi possível confirmar o cadastro.'});
+    return await accessReply(req, admin, registration.id, config, registration.action === 'finalize');
   } catch {
     return reply(req, 503, {error: 'Cadastro ainda não concluído. Tente novamente em instantes.'});
   }

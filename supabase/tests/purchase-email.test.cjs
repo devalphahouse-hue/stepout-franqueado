@@ -16,6 +16,7 @@ before(async()=>{
     create table public.franquias(id uuid primary key,user_responsavel uuid);
     create table public.users(id uuid primary key,nome text,email text,role text,deleted_at timestamptz);
     create table public.cobrancas(id uuid primary key,user_id uuid,tipo_cobranca text,status_cobranca text,id_cobranca_asaas text);
+    create table public.collaborator_email_jobs(user_id uuid primary key,registration_id uuid,password_required boolean,changed_at timestamptz);
   `);
   await db.exec(fs.readFileSync(path.join(__dirname,'../migrations/20261027131227_purchase_email_onboarding.sql'),'utf8'));
   await db.exec(fs.readFileSync(path.join(__dirname,'../migrations/20261207191347_invoice_email_sender_scope.sql'),'utf8'));
@@ -24,7 +25,7 @@ before(async()=>{
 beforeEach(async()=>{
   await db.exec(`select set_config('request.jwt.claims','{"role":"service_role"}',false);`);
   await db.exec('truncate purchase_first_access,purchase_email_jobs,cobrancas,users,auth.users cascade;');
-  await db.exec('truncate franquias;');
+  await db.exec('truncate franquias,collaborator_email_jobs;');
   await db.exec(`update purchase_email_settings set enabled=true,new_accounts_after='2026-01-01';`);
   await db.query("insert into auth.users values($1,$2,'buyer@example.invalid'),($3,$2,'other@example.invalid')",[USER,'2026-10-27',OTHER]);
   await db.query(`insert into users values($1,'Teste <script>','buyer@example.invalid','aluno',null),($2,'Outro','other@example.invalid','aluno',null)`,[USER,OTHER]);
@@ -79,6 +80,7 @@ function runtime(options={}){
   });
   const evaluate=file=>vm.runInContext(fs.readFileSync(path.join(__dirname,'../functions',file),'utf8').replace(/^import .*;\r?\n/gm,'').replace(/^export /gm,''),context,{filename:file});
   evaluate('_shared/purchase-email.ts');
+  evaluate('_shared/collaborator-email.ts');
   evaluate('_shared/invoice-email.ts');
   return {context,client,config,authChanges,requests,evaluate,get handler(){return handler;},
     password:(nonce,user=USER)=>context.provisionalPassword(config.credentialKey,nonce,user),
@@ -196,6 +198,19 @@ test('Only the authenticated buyer can read and complete their pending password 
 test('Another user has no access to the buyer pending first-access action',async()=>{
   await enqueue();const owner=runtime();await owner.send(await claim());const rt=runtime({actor:OTHER});rt.evaluate('purchase-access/index.ts');
   const result=await rt.handler(new Request('https://offline.invalid',{headers:{authorization:'Bearer valid'}}));assert.equal((await result.json()).required,false);
+});
+test('Collaborator must choose own password on first login; provisional cannot be reused',async()=>{
+  await db.query('insert into collaborator_email_jobs(user_id,registration_id,password_required) values($1,$2,true)',[USER,id(99)]);
+  const rt=runtime();rt.evaluate('purchase-access/index.ts');
+  const get=()=>new Request('https://offline.invalid',{headers:{authorization:'Bearer valid'}});
+  assert.equal((await (await rt.handler(get())).json()).required,true);
+  const temp=await rt.context.collaboratorPassword(rt.config.credentialKey,id(99));
+  const post=password=>new Request('https://offline.invalid',{method:'POST',headers:{authorization:'Bearer valid','Content-Type':'application/json'},body:JSON.stringify({password})});
+  assert.equal((await rt.handler(post(temp))).status,400);
+  assert.equal((await rt.handler(post('SenhaPessoalNova!2026'))).status,200);
+  assert.equal((await db.query('select password_required from collaborator_email_jobs')).rows[0].password_required,false);
+  assert.equal((await (await rt.handler(get())).json()).required,false);
+  assert.equal((await db.query('select count(*)::int n from purchase_first_access')).rows[0].n,0);
 });
 test('Existing Auth-first student deletion remains possible and preserves financial history',async()=>{
   await enqueue();await db.query('delete from auth.users where id=$1',[USER]);

@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:html' as html;
 
 import 'package:intl/intl.dart';
+import 'package:flutter/services.dart';
+import '/custom_code/helpers/relatorio_aulas_pdf.dart';
 
 import '/backend/supabase/supabase.dart';
 
@@ -14,6 +16,8 @@ Future<bool> exportarAulasFinalizadas({
   required String franquia,
   required DateTime inicio,
   required DateTime fim,
+  bool pdf = true,
+  bool incluirDetalhes = false,
 }) async {
   final from = DateTime.utc(
     inicio.year,
@@ -28,7 +32,7 @@ Future<bool> exportarAulasFinalizadas({
   final client = SupaFlow.client;
   final aulas = <AulasRow>[];
   const pageSize = 250;
-  for (var offset = 0; ; offset += pageSize) {
+  for (var offset = 0;; offset += pageSize) {
     final page = await client
         .from(AulasTable().tableName)
         .select()
@@ -121,13 +125,23 @@ Future<bool> exportarAulasFinalizadas({
       ],
   ];
 
-  final csv =
-      '\uFEFF${rows.map((row) => row.map(_celulaCsv).join(';')).join('\r\n')}\r\n';
-  final blob = html.Blob([utf8.encode(csv)], 'text/csv;charset=utf-8');
+  final bytes = pdf
+      ? await gerarRelatorioAulasPdf(
+          linhas: rows.skip(1).toList(),
+          incluirDetalhes: incluirDetalhes,
+          inicio: inicio,
+          fim: fim,
+          fonte: await rootBundle.load('assets/fonts/Lato-Regular.ttf'),
+          fonteNegrito: await rootBundle.load('assets/fonts/Lato-Bold.ttf'),
+        )
+      : utf8.encode(
+          '\uFEFF${rows.map((row) => row.map(_celulaCsv).join(';')).join('\r\n')}\r\n');
+  final blob =
+      html.Blob([bytes], pdf ? 'application/pdf' : 'text/csv;charset=utf-8');
   final url = html.Url.createObjectUrlFromBlob(blob);
   html.AnchorElement(href: url)
     ..download =
-        'aulas-finalizadas-${arquivo.format(inicio)}-a-${arquivo.format(fim)}.csv'
+        'aulas-finalizadas-${arquivo.format(inicio)}-a-${arquivo.format(fim)}.${pdf ? 'pdf' : 'csv'}'
     ..click();
   Future<void>.delayed(const Duration(seconds: 10), () {
     html.Url.revokeObjectUrl(url);
@@ -158,8 +172,7 @@ Future<Map<String, String>> _nomes(
 
 String _celulaCsv(String valor) {
   // Keep notes and titles as text when opened in a spreadsheet.
-  final texto = RegExp(r'^\s*[=+\-@]|^[\t\r\n]').hasMatch(valor)
-      ? "'$valor"
-      : valor;
+  final texto =
+      RegExp(r'^\s*[=+\-@]|^[\t\r\n]').hasMatch(valor) ? "'$valor" : valor;
   return '"${texto.replaceAll('"', '""')}"';
 }

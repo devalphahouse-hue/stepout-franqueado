@@ -3,6 +3,14 @@ import 'package:intl/intl.dart';
 
 import '/flutter_flow/flutter_flow_theme.dart';
 
+class OpcoesExportacaoAulas {
+  const OpcoesExportacaoAulas(
+      {required this.periodo, required this.pdf, this.incluirDetalhes = false});
+  final DateTimeRange periodo;
+  final bool pdf;
+  final bool incluirDetalhes;
+}
+
 class PeriodoExportacaoDialog extends StatefulWidget {
   const PeriodoExportacaoDialog({super.key, required this.hoje});
 
@@ -16,6 +24,8 @@ class PeriodoExportacaoDialog extends StatefulWidget {
 class _PeriodoExportacaoDialogState extends State<PeriodoExportacaoDialog> {
   static final _primeiraData = DateTime(2020);
   final _form = GlobalKey<FormState>();
+  bool _pdf = true;
+  bool _incluirDetalhes = false;
   final _formato = DateFormat('dd/MM/yyyy');
   late final TextEditingController _inicio;
   late final TextEditingController _fim;
@@ -61,8 +71,7 @@ class _PeriodoExportacaoDialogState extends State<PeriodoExportacaoDialog> {
       locale: const Locale('pt', 'BR'),
       firstDate: _primeiraData,
       lastDate: widget.hoje,
-      initialDate:
-          atual != null &&
+      initialDate: atual != null &&
               !atual.isBefore(_primeiraData) &&
               !atual.isAfter(widget.hoje)
           ? atual
@@ -76,18 +85,22 @@ class _PeriodoExportacaoDialogState extends State<PeriodoExportacaoDialog> {
     if (!_form.currentState!.validate()) return;
     Navigator.of(
       context,
-    ).pop(DateTimeRange(start: _data(_inicio.text)!, end: _data(_fim.text)!));
+    ).pop(OpcoesExportacaoAulas(
+        periodo:
+            DateTimeRange(start: _data(_inicio.text)!, end: _data(_fim.text)!),
+        pdf: _pdf,
+        incluirDetalhes: _incluirDetalhes));
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = FlutterFlowTheme.of(context);
     final cores = Theme.of(context).colorScheme.copyWith(
-      primary: theme.primary,
-      onPrimary: Colors.white,
-      surface: theme.primaryBackground,
-      onSurface: theme.primaryText,
-    );
+          primary: theme.primary,
+          onPrimary: Colors.white,
+          surface: theme.primaryBackground,
+          onSurface: theme.primaryText,
+        );
     final borda = OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
       borderSide: BorderSide(color: theme.alternate),
@@ -173,6 +186,38 @@ class _PeriodoExportacaoDialogState extends State<PeriodoExportacaoDialog> {
                     ),
                   ),
                   const SizedBox(height: 20),
+                  Wrap(spacing: 10, runSpacing: 8, children: [
+                    ChoiceChip(
+                        label: const Text('PDF organizado'),
+                        selected: _pdf,
+                        onSelected: (_) => setState(() => _pdf = true)),
+                    ChoiceChip(
+                        label: const Text('CSV para planilha'),
+                        selected: !_pdf,
+                        onSelected: (_) => setState(() => _pdf = false)),
+                  ]),
+                  const SizedBox(height: 8),
+                  Text(
+                      _pdf
+                          ? 'Resumo do período, quadro por professor e relação das aulas. Pronto para leitura e impressão.'
+                          : 'Dados completos em colunas, para filtros e análises no Excel ou Google Planilhas.',
+                      style:
+                          theme.bodySmall.copyWith(color: theme.secondaryText)),
+                  const SizedBox(height: 20),
+                  if (_pdf) ...[
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: _incluirDetalhes,
+                      onChanged: (v) =>
+                          setState(() => _incluirDetalhes = v ?? false),
+                      title: const Text('Incluir detalhamento das aulas'),
+                      subtitle: const Text(
+                          'Acrescenta alunos, conteúdos, comentários e mural. Pode gerar muitas páginas.'),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      activeColor: theme.primary,
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   LayoutBuilder(
                     builder: (_, constraints) {
                       final inicio = campo(
@@ -213,7 +258,7 @@ class _PeriodoExportacaoDialogState extends State<PeriodoExportacaoDialog> {
             FilledButton.icon(
               onPressed: _baixar,
               icon: const Icon(Icons.download_rounded, size: 18),
-              label: const Text('Baixar CSV'),
+              label: Text(_pdf ? 'Baixar relatório PDF' : 'Baixar CSV'),
               style: FilledButton.styleFrom(
                 backgroundColor: theme.primary,
                 foregroundColor: Colors.white,

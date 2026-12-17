@@ -31,7 +31,7 @@ class _CalendarioAulasWidgetState extends State<CalendarioAulasWidget> {
 
   Future<void> _exportar() async {
     final hoje = DateTime.now().toUtc().subtract(const Duration(hours: 3));
-    final periodo = await showDialog<DateTimeRange>(
+    final periodo = await showDialog<OpcoesExportacaoAulas>(
       context: context,
       builder: (_) => PeriodoExportacaoDialog(
         hoje: DateTime(hoje.year, hoje.month, hoje.day),
@@ -43,8 +43,10 @@ class _CalendarioAulasWidgetState extends State<CalendarioAulasWidget> {
     try {
       final baixou = await exportarAulasFinalizadas(
         franquia: FFAppState().idfranquia,
-        inicio: periodo.start,
-        fim: periodo.end,
+        inicio: periodo.periodo.start,
+        fim: periodo.periodo.end,
+        pdf: periodo.pdf,
+        incluirDetalhes: periodo.incluirDetalhes,
       );
       if (!baixou && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
